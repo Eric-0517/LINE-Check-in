@@ -10,17 +10,17 @@
 </head>
 <body>
   <main class="shell wide">
-    <header class="top"><div class="brand">出勤管理後台</div><a href="./index.html">返回打卡</a></header>
+    <header class="top"><div class="brand">上寮社區志工出勤管理後台</div>
     <section class="panel">
       <div class="section-head"><div><div class="eyebrow">ADMIN</div><h1>出勤總覽</h1></div><button id="exportBtn" class="small" disabled>匯出 CSV</button></div>
       <div class="filters">
         <label>日期 <input id="date" type="date"></label>
         <button id="loadBtn" class="primary" disabled>查詢</button>
       </div>
-      <div id="adminStatus" class="notice">正在驗證管理者身分…</div>
+      <div id="adminStatus" class="notice">正在驗證身分…</div>
       <div class="stats" id="stats"></div>
       <div class="table-wrap">
-        <table><thead><tr><th>員工</th><th>簽到</th><th>簽退</th><th>狀態</th><th>距離</th></tr></thead><tbody id="rows"><tr><td colspan="5">尚無資料</td></tr></tbody></table>
+        <table><thead><tr><th>志工姓名</th><th>簽到</th><th>簽退</th><th>狀態</th><th>距離</th></tr></thead><tbody id="rows"><tr><td colspan="5">尚無資料</td></tr></tbody></table>
       </div>
     </section>
   </main>
