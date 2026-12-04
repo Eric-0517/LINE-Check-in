@@ -36,9 +36,9 @@ async function punch(kind){
     const {latitude,longitude,accuracy}=pos.coords;
     $("location").textContent = `定位精度約 ${Math.round(accuracy)} 公尺`;
     try{
-      show("定位完成，正在驗證公司範圍…");
+      show("定位完成，正在驗證定位範圍…");
       const result=await api("punch",{kind,latitude,longitude,accuracy});
-      show(`${kind==="checkin"?"簽到":"簽退"}成功！時間：${new Date(result.record.occurred_at).toLocaleString("zh-TW")}，距離公司約 ${Math.round(result.distance_m)} 公尺。LINE 通知已提交。`,"ok");
+      show(`${kind==="checkin"?"簽到":"簽退"}成功！時間：${new Date(result.record.occurred_at).toLocaleString("zh-TW")}，距離約 ${Math.round(result.distance_m)} 公尺。LINE 通知已提交。`,"ok");
       await loadHistory();
     }catch(e){show(e.message,"err");}
     finally{btn.disabled=false;}
