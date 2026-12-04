@@ -4,12 +4,53 @@ const $ = id => document.getElementById(id);
 let user = null;
 let liffReady = false;
 
+// 顯示狀態
 function show(message, type = "") {
-  $("status").textContent = message;
-  $("status").className = "notice " + type;
+  const status = $("status");
+  if (status) {
+    status.textContent = message;
+    status.className = "notice " + type;
+  }
 }
 
-// 每次 API 呼叫時，重新從 LIFF 取得目前的 ID Token
+// ==============================
+// 日期與時間
+// ==============================
+function tick() {
+  const now = new Date();
+
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+
+  const dateElement = document.getElementById("date");
+  const clockElement = document.getElementById("clock");
+
+  if (dateElement) {
+    dateElement.textContent = `${year}/${month}/${day}`;
+  } else {
+    console.error("找不到日期元素：請確認 HTML 有 id=\"date\"");
+  }
+
+  if (clockElement) {
+    clockElement.textContent = now.toLocaleTimeString(
+      "zh-TW",
+      { hour12: false }
+    );
+  } else {
+    console.error("找不到時間元素：請確認 HTML 有 id=\"clock\"");
+  }
+}
+
+// 立即顯示日期與時間
+tick();
+
+// 每秒更新
+setInterval(tick, 1000);
+
+// ==============================
+// 取得 LINE ID Token
+// ==============================
 function getCurrentIdToken() {
   if (!liffReady || !liff.isLoggedIn()) {
     throw new Error("LINE 尚未登入，請重新開啟打卡頁面。");
@@ -24,7 +65,9 @@ function getCurrentIdToken() {
   return token;
 }
 
+// ==============================
 // API 呼叫
+// ==============================
 async function api(action, body = {}) {
   const idToken = getCurrentIdToken();
 
@@ -65,28 +108,9 @@ async function api(action, body = {}) {
   return data;
 }
 
-// 日期與時間
-function tick() {
-  const now = new Date();
-
-  // 年/月/日
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-
-  $("date").textContent = `${year}/${month}/${day}`;
-
-  // 時/分/秒
-  $("clock").textContent = now.toLocaleTimeString(
-    "zh-TW",
-    { hour12: false }
-  );
-}
-
-setInterval(tick, 1000);
-tick();
-
+// ==============================
 // 載入出勤紀錄
+// ==============================
 async function loadHistory() {
   const data = await api("history");
 
@@ -116,7 +140,9 @@ async function loadHistory() {
     : "目前沒有出勤紀錄";
 }
 
+// ==============================
 // 簽到／簽退
+// ==============================
 async function punch(kind) {
   const btn = kind === "checkin"
     ? $("inBtn")
@@ -194,10 +220,13 @@ async function punch(kind) {
   );
 }
 
-// 初始化
+// ==============================
+// 初始化 LIFF
+// ==============================
 async function init() {
   try {
     if (
+      !cfg ||
       !cfg.LIFF_ID ||
       cfg.LIFF_ID.includes("請填")
     ) {
@@ -252,10 +281,13 @@ async function init() {
 
   } catch (e) {
     show(e.message, "err");
+    console.error("系統初始化失敗：", e);
   }
 }
 
+// ==============================
 // 按鈕事件
+// ==============================
 $("inBtn").addEventListener("click", () => {
   punch("checkin");
 });
