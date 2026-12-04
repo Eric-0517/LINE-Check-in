@@ -1,42 +1,177 @@
+
 <!doctype html>
 <html lang="zh-Hant">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>上寮社區志工打卡系統</title>
+
   <link rel="stylesheet" href="style.css">
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
   <script src="config.js"></script>
+
+  <style>
+    /* 日期 */
+    .date {
+      text-align: center;
+      font-size: clamp(25px, 6vw, 34px);
+      font-weight: 800;
+      color: #3156d3;
+      margin-top: 28px;
+      letter-spacing: 1px;
+    }
+
+    /* 電子時鐘 */
+    .clock {
+      text-align: center;
+      font-size: clamp(48px, 12vw, 76px);
+      font-weight: 900;
+      line-height: 1.2;
+      letter-spacing: 2px;
+      color: #172033;
+      margin: 8px 0 24px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 簽到簽退按鈕排列 */
+    .actions {
+      display: grid !important;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin: 24px 0;
+      align-items: stretch;
+    }
+
+    /* 正方形按鈕 */
+    .actions button {
+      width: 100% !important;
+      aspect-ratio: 1 / 1;
+      height: auto !important;
+      min-height: 0 !important;
+      border: none;
+      border-radius: 22px;
+      font-size: clamp(25px, 7vw, 36px);
+      font-weight: 900;
+      letter-spacing: 3px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 6px 16px rgba(0,0,0,.12);
+      transition: transform .15s, opacity .15s;
+    }
+
+    .actions button:active {
+      transform: scale(.96);
+    }
+
+    .actions button:disabled {
+      opacity: .45;
+      cursor: not-allowed;
+    }
+
+    /* 簽到 */
+    .actions .primary {
+      background: #16a36a;
+      color: white;
+    }
+
+    /* 簽退 */
+    .actions .secondary {
+      background: #3156d3;
+      color: white;
+    }
+
+    /* 定位資訊 */
+    .location {
+      text-align: center;
+      font-size: 15px;
+      margin-top: 12px;
+    }
+
+    /* 狀態訊息 */
+    #status {
+      text-align: center;
+      font-size: 15px;
+      line-height: 1.6;
+    }
+
+    /* 手機版 */
+    @media (max-width: 380px) {
+      .actions {
+        gap: 10px;
+      }
+
+      .actions button {
+        border-radius: 17px;
+        letter-spacing: 1px;
+      }
+    }
+  </style>
 </head>
+
 <body>
   <main class="shell">
+
     <header class="top">
       <div class="brand">上寮社區志工打卡系統</div>
       <div id="profile" class="muted">正在載入身分…</div>
     </header>
 
     <section class="panel">
+
       <div class="eyebrow">ATTENDANCE</div>
-      <h1>簽到/簽退</h1>
-      <p class="muted">請在活動中心 100 公尺範圍內完成定位及打卡。</p>
+      <h1>志工出勤打卡</h1>
+
+      <p class="muted">
+        請在活動中心範圍內完成定位及打卡。
+      </p>
+
+      <!-- 日期 -->
+      <div class="date" id="date">----/--/--</div>
+
+      <!-- 時間 -->
       <div class="clock" id="clock">--:--:--</div>
-      <div id="status" class="notice">正在初始化系統…</div>
+
+      <!-- 簽到簽退 -->
       <div class="actions">
-        <button id="inBtn" class="primary" disabled>簽到</button>
-        <button id="outBtn" class="secondary" disabled>簽退</button>
+        <button id="inBtn" class="primary" disabled>
+          簽到
+        </button>
+
+        <button id="outBtn" class="secondary" disabled>
+          簽退
+        </button>
       </div>
-      <div class="location" id="location">尚未取得定位</div>
+
+      <!-- 定位狀態 -->
+      <div class="location" id="location">
+        尚未取得定位
+      </div>
+
     </section>
 
     <section class="panel">
+
       <div class="section-head">
         <h2>我的出勤紀錄</h2>
-        <button id="refreshBtn" class="small" disabled>重新整理</button>
+
+        <button id="refreshBtn" class="small" disabled>
+          重新整理
+        </button>
       </div>
-      <div id="history" class="history muted">登入後顯示最近紀錄</div>
+
+      <div id="history" class="history muted">
+        登入後顯示最近紀錄
+      </div>
+
     </section>
-    <footer>定位資料僅於打卡時取得，不會持續追蹤。</footer>
+
+    <footer>
+      定位資料僅於打卡時取得，不會持續追蹤。
+    </footer>
+
   </main>
+
   <script src="app.js"></script>
 </body>
 </html>
