@@ -1,4 +1,3 @@
-
 const cfg = window.APP_CONFIG;
 const $ = id => document.getElementById(id);
 
@@ -66,9 +65,19 @@ async function api(action, body = {}) {
   return data;
 }
 
-// 時鐘
+// 日期與時間
 function tick() {
-  $("clock").textContent = new Date().toLocaleTimeString(
+  const now = new Date();
+
+  // 年/月/日
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+
+  $("date").textContent = `${year}/${month}/${day}`;
+
+  // 時/分/秒
+  $("clock").textContent = now.toLocaleTimeString(
     "zh-TW",
     { hour12: false }
   );
@@ -151,7 +160,7 @@ async function punch(kind) {
           `距離約 ${Math.round(result.distance_m)} 公尺。` +
           `${result.notification_sent === false
             ? "LINE 通知未送出。"
-            : "LINE 通知已提交。"}`,
+            : "LINE 通知已送出。"}`,
           "ok"
         );
 
