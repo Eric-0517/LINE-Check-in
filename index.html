@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <title>公司打卡</title>
+  <title>上寮社區志工打卡系統</title>
   <link rel="stylesheet" href="style.css">
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
   <script src="config.js"></script>
@@ -11,19 +11,19 @@
 <body>
   <main class="shell">
     <header class="top">
-      <div class="brand">公司打卡</div>
-      <div id="profile" class="muted">正在載入 LINE 身分…</div>
+      <div class="brand">上寮社區志工打卡系統</div>
+      <div id="profile" class="muted">正在載入身分…</div>
     </header>
 
     <section class="panel">
       <div class="eyebrow">ATTENDANCE</div>
-      <h1>上下班打卡</h1>
-      <p class="muted">請在公司 100 公尺範圍內完成定位及打卡。</p>
+      <h1>簽到/簽退</h1>
+      <p class="muted">請在活動中心 100 公尺範圍內完成定位及打卡。</p>
       <div class="clock" id="clock">--:--:--</div>
       <div id="status" class="notice">正在初始化系統…</div>
       <div class="actions">
-        <button id="inBtn" class="primary" disabled>上班簽到</button>
-        <button id="outBtn" class="secondary" disabled>下班簽退</button>
+        <button id="inBtn" class="primary" disabled>簽到</button>
+        <button id="outBtn" class="secondary" disabled>簽退</button>
       </div>
       <div class="location" id="location">尚未取得定位</div>
     </section>
