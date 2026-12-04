@@ -1,29 +1,117 @@
+
 <!doctype html>
 <html lang="zh-Hant">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>出勤管理後台</title>
+  <meta name="theme-color" content="#111a2e">
+  <title>上寮社區志工出勤管理</title>
+
   <link rel="stylesheet" href="style.css">
+
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
   <script src="config.js"></script>
 </head>
+
 <body>
   <main class="shell wide">
-    <header class="top"><div class="brand">上寮社區志工出勤管理後台</div>
+
+    <!-- 頂部標題 -->
+    <header class="top">
+      <div class="brand">上寮社區志工出勤管理</div>
+    </header>
+
+    <!-- 出勤管理 -->
     <section class="panel">
-      <div class="section-head"><div><div class="eyebrow">ADMIN</div><h1>出勤總覽</h1></div><button id="exportBtn" class="small" disabled>匯出 CSV</button></div>
-      <div class="filters">
-        <label>日期 <input id="date" type="date"></label>
-        <button id="loadBtn" class="primary" disabled>查詢</button>
+
+      <div class="section-head">
+        <div>
+          <div class="eyebrow">ADMIN</div>
+          <h1>出勤總覽</h1>
+          <p class="muted">查詢志工出勤紀錄、管理及匯出資料</p>
+        </div>
+
+        <button id="exportBtn" class="small" disabled>
+          匯出 CSV
+        </button>
       </div>
-      <div id="adminStatus" class="notice">正在驗證身分…</div>
+
+      <!-- 日期區間查詢 -->
+      <div class="filter-panel">
+        <h3>日期區間查詢</h3>
+
+        <div class="filters">
+          <label>
+            開始日期
+            <input id="startDate" type="date">
+          </label>
+
+          <label>
+            結束日期
+            <input id="endDate" type="date">
+          </label>
+
+          <button id="loadBtn" class="primary" disabled>
+            查詢紀錄
+          </button>
+        </div>
+
+        <p class="muted">
+          可查詢單日或跨日期的志工出勤紀錄。
+        </p>
+      </div>
+
+      <!-- 操作狀態 -->
+      <div id="adminStatus" class="notice">
+        正在驗證管理員...
+      </div>
+
+      <!-- 統計資料 -->
       <div class="stats" id="stats"></div>
-      <div class="table-wrap">
-        <table><thead><tr><th>志工姓名</th><th>簽到</th><th>簽退</th><th>狀態</th><th>距離</th></tr></thead><tbody id="rows"><tr><td colspan="5">尚無資料</td></tr></tbody></table>
+
+      <!-- 出勤紀錄 -->
+      <div class="table-section">
+        <div class="section-head">
+          <div>
+            <h2>出勤紀錄</h2>
+            <p class="muted">可依日期及志工查看紀錄</p>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>日期</th>
+                <th>志工姓名</th>
+                <th>簽到時間</th>
+                <th>簽退時間</th>
+                <th>狀態</th>
+                <th>距離</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+
+            <tbody id="rows">
+              <tr>
+                <td colspan="7">尚無資料</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
+
+      <!-- 管理提示 -->
+      <div class="admin-warning">
+        <strong>資料管理提醒</strong>
+        <p>
+          刪除出勤紀錄後將無法復原，確認要這麼做?。
+        </p>
+      </div>
+
     </section>
   </main>
+
   <script src="admin.js"></script>
 </body>
 </html>
