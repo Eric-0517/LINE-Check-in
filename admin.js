@@ -1,3 +1,4 @@
+
 "use strict";
 
 const cfg = window.APP_CONFIG;
@@ -6,6 +7,10 @@ const $ = (id) => document.getElementById(id);
 let idToken = null;
 let rows = [];
 let isAdmin = false;
+
+// CSV 期間累計統計
+let employeeTotals = [];
+let periodTotalMinutes = 0;
 
 // 1. 狀態訊息
 
@@ -85,27 +90,40 @@ function fmt(value) {
 }
 
 // 分鐘轉換為「X 小時 Y 分鐘」
+
 function formatDuration(minutes) {
   const total = Math.max(0, Math.floor(Number(minutes) || 0));
   const hours = Math.floor(total / 60);
   const mins = total % 60;
+
   if (hours === 0) return `${mins} 分鐘`;
   if (mins === 0) return `${hours} 小時`;
+
   return `${hours} 小時 ${mins} 分鐘`;
 }
 
 // 確保表格有「當日服務時數」欄位
+
 function ensureDurationColumn() {
-  const headerRow = document.querySelector(".table-wrap thead tr, table thead tr");
+  const headerRow = document.querySelector(
+    ".table-wrap thead tr, table thead tr"
+  );
+
   if (!headerRow) return;
 
   const headers = [...headerRow.querySelectorAll("th")];
 
-  if (headers.some((th) => th.textContent.trim() === "當日服務時數")) {
+  if (
+    headers.some(
+      (th) => th.textContent.trim() === "當日服務時數"
+    )
+  ) {
     return;
   }
 
-  const distanceHeader = headers.find((th) => th.textContent.includes("距離"));
+  const distanceHeader = headers.find(
+    (th) => th.textContent.includes("距離")
+  );
 
   const th = document.createElement("th");
   th.textContent = "當日服務時數";
@@ -118,6 +136,7 @@ function ensureDurationColumn() {
 }
 
 // 5. 日期格式
+
 function todayTaiwan() {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Taipei",
@@ -130,19 +149,25 @@ function todayTaiwan() {
 // 6. 統計及資料顯示
 
 function render(data) {
-  rows = Array.isArray(data.records) ? data.records : [];
+  rows = Array.isArray(data.records)
+    ? data.records
+    : [];
 
   const stats = data.stats || {};
 
-  const employeeTotals = Array.isArray(data.employee_totals)
+  // 保存後端期間累計統計
+  employeeTotals = Array.isArray(data.employee_totals)
     ? data.employee_totals
     : [];
+
+  periodTotalMinutes =
+    Math.max(0, Number(stats.total_minutes) || 0);
 
   const statItems = [
     ["出勤人數", stats.employee_count ?? 0],
     ["已簽到", stats.checked_in ?? 0],
     ["已簽退", stats.checked_out ?? 0],
-    ["區間總服務時數", formatDuration(stats.total_minutes ?? 0)],
+    ["區間總服務時數", formatDuration(periodTotalMinutes)],
   ];
 
   $("stats").innerHTML = statItems.map(([label, value]) => `
@@ -185,7 +210,9 @@ function render(data) {
           ? "—"
           : `${Math.round(Number(record.distance_m))} m`;
 
-        const duration = formatDuration(record.duration_minutes ?? 0);
+        const duration = formatDuration(
+          record.duration_minutes ?? 0
+        );
 
         const deleteCheckin = record.check_in_id
           ? `<button class="delete-btn"
@@ -246,7 +273,9 @@ async function load() {
   const start = new Date(`${startDate}T00:00:00Z`);
   const end = new Date(`${endDate}T00:00:00Z`);
 
-  const dayCount = Math.floor((end - start) / 86400000) + 1;
+  const dayCount = Math.floor(
+    (end - start) / 86400000
+  ) + 1;
 
   if (dayCount > 366) {
     status("單次最多查詢 366 天，請縮小日期區間。", true);
@@ -272,6 +301,8 @@ async function load() {
 
   } catch (error) {
     rows = [];
+    employeeTotals = [];
+    periodTotalMinutes = 0;
 
     $("rows").innerHTML =
       `<tr><td colspan="8">${escapeHtml(error.message)}</td></tr>`;
@@ -314,7 +345,6 @@ async function deleteRecord(recordId, name, date, kind) {
 
     status(`${name} 的${kind}紀錄已刪除。`);
 
-    // 重新載入目前日期區間
     await load();
 
   } catch (error) {
@@ -340,59 +370,148 @@ function csvCell(value) {
 
 // 10. 匯出 CSV
 
-function exportCSV() {
-  if (!isAdmin || rows.length === 0) return;
+async function exportCSV() {
+  if (!isAdmin) {
+    status("管理員尚未驗證，無法匯出。", true);
+    return;
+  }
 
-  const header = [
-    "日期",
-    "志工姓名",
-    "簽到時間",
-    "簽退時間",
-    "狀態",
-    "當日服務時數",
-    "當日服務分鐘",
-    "距離(公尺)",
-  ];
+  if (!rows.length) {
+    status("目前沒有可匯出的出勤資料。", true);
+    return;
+  }
 
-  const data = rows.map((record) => [
-    record.work_date,
-    record.display_name,
-    record.check_in ? fmt(record.check_in) : "",
-    record.check_out ? fmt(record.check_out) : "",
-    record.check_out
-      ? "已簽退"
-      : record.check_in
-        ? "已簽到"
-        : "未打卡",
-    formatDuration(record.duration_minutes ?? 0),
-    Math.max(0, Number(record.duration_minutes) || 0),
-    record.distance_m ?? "",
-  ]);
+  const button = $("exportBtn");
 
-  const csv = [
-    header,
-    ...data,
-  ].map(row =>
-    row.map(csvCell).join(",")
-  ).join("\r\n");
+  try {
+    button.disabled = true;
+    status("正在製作 CSV 檔案…");
 
-  const blob = new Blob(
-    ["\ufeff" + csv],
-    { type: "text/csv;charset=utf-8" }
-  );
+    const startDate = $("startDate").value;
+    const endDate = $("endDate").value;
 
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
+    // 每位志工期間累計時數
+    const totalsMap = new Map(
+      employeeTotals.map(item => [
+        item.employee_id,
+        Math.max(0, Number(item.total_minutes) || 0)
+      ])
+    );
 
-  link.href = url;
-  link.download =
-    `attendance-${$("startDate").value}-${$("endDate").value}.csv`;
+    const header = [
+      "日期",
+      "志工姓名",
+      "簽到時間",
+      "簽退時間",
+      "狀態",
+      "當日服務時數",
+      "當日服務分鐘",
+      "志工期間累計服務時數",
+      "志工期間累計服務分鐘",
+      "距離(公尺)"
+    ];
 
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
+    // 每日出勤明細
+    const data = rows.map(record => {
+      const dailyMinutes = Math.max(
+        0,
+        Number(record.duration_minutes) || 0
+      );
 
-  URL.revokeObjectURL(url);
+      const totalMinutes =
+        totalsMap.get(record.employee_id) || 0;
+
+      const attendanceStatus = record.check_out
+        ? "已簽退"
+        : record.check_in
+          ? "已簽到"
+          : "未打卡";
+
+      return [
+        record.work_date,
+        record.display_name,
+        record.check_in ? fmt(record.check_in) : "",
+        record.check_out ? fmt(record.check_out) : "",
+        attendanceStatus,
+        formatDuration(dailyMinutes),
+        dailyMinutes,
+        formatDuration(totalMinutes),
+        totalMinutes,
+        record.distance_m ?? ""
+      ];
+    });
+
+    // 各志工期間累計統計
+    const employeeSummary = [
+      [],
+      ["各志工期間累計服務時數"],
+      ["志工姓名", "期間累計服務時數", "期間累計服務分鐘"]
+    ];
+
+    for (const item of employeeTotals) {
+      const minutes = Math.max(
+        0,
+        Number(item.total_minutes) || 0
+      );
+
+      employeeSummary.push([
+        item.display_name,
+        formatDuration(minutes),
+        minutes
+      ]);
+    }
+
+    // 全體志工期間總計
+    employeeSummary.push([
+      "全體志工期間總計",
+      formatDuration(periodTotalMinutes),
+      periodTotalMinutes
+    ]);
+
+    const csv = [
+      [`查詢期間：${startDate} 至 ${endDate}`],
+      [],
+      header,
+      ...data,
+      ...employeeSummary
+    ].map(row =>
+      row.map(csvCell).join(",")
+    ).join("\r\n");
+
+    const blob = new Blob(
+      ["\ufeff" + csv],
+      { type: "text/csv;charset=utf-8" }
+    );
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download =
+      `上寮社區志工出勤_${startDate}_${endDate}.csv`;
+
+    link.style.display = "none";
+    document.body.appendChild(link);
+
+    link.click();
+
+    // 延後釋放網址，兼顧 LINE 內建瀏覽器
+    setTimeout(() => {
+      link.remove();
+      URL.revokeObjectURL(url);
+    }, 60000);
+
+    status(
+      `CSV 已建立，共 ${rows.length} 筆出勤資料。期間總服務時數：${formatDuration(periodTotalMinutes)}。`
+    );
+
+  } catch (error) {
+    console.error("CSV 匯出錯誤：", error);
+    status("CSV 匯出失敗：" + error.message, true);
+
+  } finally {
+    button.disabled = rows.length === 0;
+  }
 }
 
 // 11. 管理員權限驗證
@@ -444,7 +563,9 @@ async function initializeAdmin() {
     }
 
     if (result.employee.role !== "admin") {
-      throw new Error("此 LINE 帳號沒有管理員權限，無法進入後台。");
+      throw new Error(
+        "此 LINE 帳號沒有管理員權限，無法進入後台。"
+      );
     }
 
     isAdmin = true;
@@ -465,6 +586,8 @@ async function initializeAdmin() {
   } catch (error) {
     isAdmin = false;
     rows = [];
+    employeeTotals = [];
+    periodTotalMinutes = 0;
 
     $("loadBtn").disabled = true;
     $("exportBtn").disabled = true;
@@ -483,6 +606,7 @@ $("loadBtn").addEventListener("click", load);
 $("exportBtn").addEventListener("click", exportCSV);
 
 // 使用事件委派處理動態產生的刪除按鈕
+
 $("rows").addEventListener("click", (event) => {
   const button = event.target.closest(".delete-btn");
 
@@ -497,4 +621,5 @@ $("rows").addEventListener("click", (event) => {
 });
 
 // 13. 啟動
+
 initializeAdmin();
