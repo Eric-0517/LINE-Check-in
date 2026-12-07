@@ -7,9 +7,7 @@ let idToken = null;
 let rows = [];
 let isAdmin = false;
 
-// ========================================
 // 1. 狀態訊息
-// ========================================
 
 function status(message, isError = false) {
   const el = $("adminStatus");
@@ -19,9 +17,7 @@ function status(message, isError = false) {
   el.className = "notice " + (isError ? "err" : "ok");
 }
 
-// ========================================
 // 2. API 請求
-// ========================================
 
 async function api(action, body = {}) {
   if (!idToken) {
@@ -62,9 +58,7 @@ async function api(action, body = {}) {
   return data;
 }
 
-// ========================================
 // 3. HTML 安全處理
-// ========================================
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, (char) => ({
@@ -76,9 +70,7 @@ function escapeHtml(value) {
   })[char]);
 }
 
-// ========================================
 // 4. 時間格式
-// ========================================
 
 function fmt(value) {
   if (!value) return "—";
@@ -92,10 +84,40 @@ function fmt(value) {
   });
 }
 
-// ========================================
-// 5. 日期格式
-// ========================================
+// 分鐘轉換為「X 小時 Y 分鐘」
+function formatDuration(minutes) {
+  const total = Math.max(0, Math.floor(Number(minutes) || 0));
+  const hours = Math.floor(total / 60);
+  const mins = total % 60;
+  if (hours === 0) return `${mins} 分鐘`;
+  if (mins === 0) return `${hours} 小時`;
+  return `${hours} 小時 ${mins} 分鐘`;
+}
 
+// 確保表格有「當日服務時數」欄位
+function ensureDurationColumn() {
+  const headerRow = document.querySelector(".table-wrap thead tr, table thead tr");
+  if (!headerRow) return;
+
+  const headers = [...headerRow.querySelectorAll("th")];
+
+  if (headers.some((th) => th.textContent.trim() === "當日服務時數")) {
+    return;
+  }
+
+  const distanceHeader = headers.find((th) => th.textContent.includes("距離"));
+
+  const th = document.createElement("th");
+  th.textContent = "當日服務時數";
+
+  if (distanceHeader) {
+    headerRow.insertBefore(th, distanceHeader);
+  } else {
+    headerRow.appendChild(th);
+  }
+}
+
+// 5. 日期格式
 function todayTaiwan() {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Taipei",
@@ -105,27 +127,48 @@ function todayTaiwan() {
   }).format(new Date());
 }
 
-// ========================================
 // 6. 統計及資料顯示
-// ========================================
 
 function render(data) {
   rows = Array.isArray(data.records) ? data.records : [];
 
   const stats = data.stats || {};
 
+  const employeeTotals = Array.isArray(data.employee_totals)
+    ? data.employee_totals
+    : [];
+
   const statItems = [
     ["出勤人數", stats.employee_count ?? 0],
     ["已簽到", stats.checked_in ?? 0],
     ["已簽退", stats.checked_out ?? 0],
+    ["區間總服務時數", formatDuration(stats.total_minutes ?? 0)],
   ];
 
   $("stats").innerHTML = statItems.map(([label, value]) => `
     <div class="stat">
       <small>${escapeHtml(label)}</small>
-      <strong>${Number(value)}</strong>
+      <strong>${escapeHtml(value)}</strong>
     </div>
   `).join("");
+
+  if (employeeTotals.length) {
+    $("stats").insertAdjacentHTML("beforeend", `
+      <div class="stat" style="grid-column: 1 / -1; text-align: left;">
+        <small>各志工區間累計服務時數</small>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin-top:10px;">
+          ${employeeTotals.map((item) => `
+            <div style="display:flex;justify-content:space-between;gap:12px;padding:8px 10px;background:#f1f5f9;border-radius:8px;">
+              <span>${escapeHtml(item.display_name)}</span>
+              <strong>${escapeHtml(formatDuration(item.total_minutes))}</strong>
+            </div>
+          `).join("")}
+        </div>
+      </div>
+    `);
+  }
+
+  ensureDurationColumn();
 
   $("rows").innerHTML = rows.length
     ? rows.map((record) => {
@@ -142,24 +185,22 @@ function render(data) {
           ? "—"
           : `${Math.round(Number(record.distance_m))} m`;
 
+        const duration = formatDuration(record.duration_minutes ?? 0);
+
         const deleteCheckin = record.check_in_id
-          ? `<button
-               class="delete-btn"
+          ? `<button class="delete-btn"
                data-record-id="${escapeHtml(record.check_in_id)}"
                data-name="${escapeHtml(record.display_name)}"
                data-date="${escapeHtml(record.work_date)}"
-               data-kind="簽到"
-             >刪除簽到</button>`
+               data-kind="簽到">刪除簽到</button>`
           : "";
 
         const deleteCheckout = record.check_out_id
-          ? `<button
-               class="delete-btn"
+          ? `<button class="delete-btn"
                data-record-id="${escapeHtml(record.check_out_id)}"
                data-name="${escapeHtml(record.display_name)}"
                data-date="${escapeHtml(record.work_date)}"
-               data-kind="簽退"
-             >刪除簽退</button>`
+               data-kind="簽退">刪除簽退</button>`
           : "";
 
         return `
@@ -169,6 +210,7 @@ function render(data) {
             <td>${fmt(checkIn)}</td>
             <td>${fmt(checkOut)}</td>
             <td>${attendanceStatus}</td>
+            <td>${escapeHtml(duration)}</td>
             <td>${escapeHtml(distance)}</td>
             <td class="action-cell">
               ${deleteCheckin}
@@ -178,14 +220,12 @@ function render(data) {
           </tr>
         `;
       }).join("")
-    : '<tr><td colspan="7">此日期區間沒有出勤紀錄</td></tr>';
+    : '<tr><td colspan="8">此日期區間沒有出勤紀錄</td></tr>';
 
   $("exportBtn").disabled = rows.length === 0;
 }
 
-// ========================================
 // 7. 日期區間查詢
-// ========================================
 
 async function load() {
   if (!isAdmin) return;
@@ -205,6 +245,7 @@ async function load() {
 
   const start = new Date(`${startDate}T00:00:00Z`);
   const end = new Date(`${endDate}T00:00:00Z`);
+
   const dayCount = Math.floor((end - start) / 86400000) + 1;
 
   if (dayCount > 366) {
@@ -231,8 +272,9 @@ async function load() {
 
   } catch (error) {
     rows = [];
+
     $("rows").innerHTML =
-      `<tr><td colspan="7">${escapeHtml(error.message)}</td></tr>`;
+      `<tr><td colspan="8">${escapeHtml(error.message)}</td></tr>`;
 
     $("stats").innerHTML = "";
     status(error.message, true);
@@ -242,9 +284,7 @@ async function load() {
   }
 }
 
-// ========================================
 // 8. 刪除單筆出勤資料
-// ========================================
 
 async function deleteRecord(recordId, name, date, kind) {
   if (!isAdmin) return;
@@ -263,6 +303,7 @@ async function deleteRecord(recordId, name, date, kind) {
     status(`正在刪除 ${name} 的${kind}紀錄…`);
 
     const buttons = document.querySelectorAll(".delete-btn");
+
     buttons.forEach(button => {
       button.disabled = true;
     });
@@ -285,9 +326,7 @@ async function deleteRecord(recordId, name, date, kind) {
   }
 }
 
-// ========================================
 // 9. CSV 安全處理
-// ========================================
 
 function csvCell(value) {
   let text = String(value ?? "");
@@ -299,9 +338,7 @@ function csvCell(value) {
   return `"${text.replace(/"/g, '""')}"`;
 }
 
-// ========================================
 // 10. 匯出 CSV
-// ========================================
 
 function exportCSV() {
   if (!isAdmin || rows.length === 0) return;
@@ -312,6 +349,8 @@ function exportCSV() {
     "簽到時間",
     "簽退時間",
     "狀態",
+    "當日服務時數",
+    "當日服務分鐘",
     "距離(公尺)",
   ];
 
@@ -325,6 +364,8 @@ function exportCSV() {
       : record.check_in
         ? "已簽到"
         : "未打卡",
+    formatDuration(record.duration_minutes ?? 0),
+    Math.max(0, Number(record.duration_minutes) || 0),
     record.distance_m ?? "",
   ]);
 
@@ -354,9 +395,7 @@ function exportCSV() {
   URL.revokeObjectURL(url);
 }
 
-// ========================================
 // 11. 管理員權限驗證
-// ========================================
 
 async function initializeAdmin() {
   try {
@@ -401,7 +440,7 @@ async function initializeAdmin() {
     const result = await api("me");
 
     if (!result.employee) {
-      throw new Error("無法取得員工資料。");
+      throw new Error("無法取得志工資料。");
     }
 
     if (result.employee.role !== "admin") {
@@ -431,15 +470,13 @@ async function initializeAdmin() {
     $("exportBtn").disabled = true;
 
     $("rows").innerHTML =
-      '<tr><td colspan="7">無法載入資料</td></tr>';
+      '<tr><td colspan="8">無法載入資料</td></tr>';
 
     status(error.message || "管理員驗證失敗。", true);
   }
 }
 
-// ========================================
 // 12. 事件綁定
-// ========================================
 
 $("loadBtn").addEventListener("click", load);
 
@@ -459,8 +496,5 @@ $("rows").addEventListener("click", (event) => {
   );
 });
 
-// ========================================
 // 13. 啟動
-// ========================================
-
 initializeAdmin();
