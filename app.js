@@ -1,3 +1,4 @@
+
 const cfg = window.APP_CONFIG;
 const $ = id => document.getElementById(id);
 
@@ -31,8 +32,8 @@ function tick() {
   const month = String(now.getMonth() + 1).padStart(2, "0");
   const day = String(now.getDate()).padStart(2, "0");
 
-  const dateElement = document.getElementById("date");
-  const clockElement = document.getElementById("clock");
+  const dateElement = $("date");
+  const clockElement = $("clock");
 
   if (dateElement) {
     dateElement.textContent = `${year}/${month}/${day}`;
@@ -53,6 +54,50 @@ function tick() {
 tick();
 setInterval(tick, 1000);
 
+// 頭像載入失敗時使用漸層備用頭貼
+function setAvatarFallback() {
+  const avatar = $("navbarAvatar");
+
+  if (avatar && avatar.parentElement) {
+    avatar.parentElement.classList.add("fallback");
+  }
+}
+
+// 更新 Navbar LINE 個人資料
+async function updateNavbarProfile() {
+  const avatar = $("navbarAvatar");
+  const greeting = $("navbarGreeting");
+
+  try {
+    const profile = await liff.getProfile();
+
+    // LINE 顯示名稱
+    if (greeting) {
+      greeting.textContent =
+        `${profile.displayName || "志工"} 你好！`;
+    }
+
+    // LINE 個人頭像
+    if (avatar) {
+      if (profile.pictureUrl) {
+        avatar.onerror = setAvatarFallback;
+        avatar.src = profile.pictureUrl;
+      } else {
+        setAvatarFallback();
+      }
+    }
+
+  } catch (error) {
+    console.warn("無法取得 LINE 個人資料：", error);
+
+    if (greeting) {
+      greeting.textContent = "志工 你好！";
+    }
+
+    setAvatarFallback();
+  }
+}
+
 // 取得 LINE ID Token
 function getCurrentIdToken() {
   if (!liffReady || !liff.isLoggedIn()) {
@@ -60,9 +105,11 @@ function getCurrentIdToken() {
   }
 
   const token = liff.getIDToken();
+
   if (!token) {
     throw new Error("無法取得 LINE ID Token，請重新登入。");
   }
+
   return token;
 }
 
@@ -70,14 +117,20 @@ function getCurrentIdToken() {
 async function api(action, body = {}) {
   const idToken = getCurrentIdToken();
 
+  const headers = {
+    "Content-Type": "application/json",
+    "Authorization": `Bearer ${idToken}`
+  };
+
+  if (cfg.SUPABASE_ANON_KEY) {
+    headers.apikey = cfg.SUPABASE_ANON_KEY;
+  }
+
   const response = await fetch(
     `${cfg.SUPABASE_URL}/functions/v1/attendance-api`,
     {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${idToken}`
-      },
+      headers,
       body: JSON.stringify({ action, ...body })
     }
   );
@@ -88,6 +141,7 @@ async function api(action, body = {}) {
 
   if (!response.ok) {
     const errorMessage = data.error || "請求失敗";
+
     if (
       errorMessage.toLowerCase().includes("idtoken expired") ||
       errorMessage.toLowerCase().includes("token expired")
@@ -96,6 +150,7 @@ async function api(action, body = {}) {
         "LINE 登入憑證已過期，請關閉打卡頁面，重新從 LINE 圖文選單開啟。"
       );
     }
+
     throw new Error(errorMessage);
   }
 
@@ -108,11 +163,16 @@ function renderTotalHours(totalMinutes) {
   if (!historyElement) return;
 
   let summary = $("totalHoursSummary");
+
   if (!summary) {
     summary = document.createElement("div");
     summary.id = "totalHoursSummary";
     summary.className = "record total-hours-summary";
-    historyElement.parentNode.insertBefore(summary, historyElement);
+
+    historyElement.parentNode.insertBefore(
+      summary,
+      historyElement
+    );
   }
 
   summary.innerHTML = `
@@ -126,7 +186,10 @@ function renderTotalHours(totalMinutes) {
 // 載入出勤紀錄與累積時數
 async function loadHistory() {
   const historyElement = $("history");
-  if (!historyElement) throw new Error('找不到出勤紀錄區塊（id="history"）。');
+
+  if (!historyElement) {
+    throw new Error('找不到出勤紀錄區塊（id="history"）。');
+  }
 
   const data = await api("history");
   const records = Array.isArray(data.records) ? data.records : [];
@@ -174,7 +237,10 @@ async function punch(kind) {
   show("正在取得 GPS 定位，請稍候…");
 
   const locationElement = $("location");
-  if (locationElement) locationElement.textContent = "定位中…";
+
+  if (locationElement) {
+    locationElement.textContent = "定位中…";
+  }
 
   if (!navigator.geolocation) {
     show("此裝置不支援定位功能。", "err");
@@ -212,8 +278,10 @@ async function punch(kind) {
         );
 
         await loadHistory();
+
       } catch (e) {
         show(e.message, "err");
+
       } finally {
         btn.disabled = false;
       }
@@ -228,7 +296,11 @@ async function punch(kind) {
             : "無法取得定位，請確認 GPS 已開啟。";
 
       show(msg, "err");
-      if (locationElement) locationElement.textContent = msg;
+
+      if (locationElement) {
+        locationElement.textContent = msg;
+      }
+
       btn.disabled = false;
     },
 
@@ -247,19 +319,29 @@ async function init() {
       throw new Error("請先設定 public/config.js 的 LIFF_ID。");
     }
 
-    await liff.init({ liffId: cfg.LIFF_ID });
+    await liff.init({
+      liffId: cfg.LIFF_ID
+    });
 
     if (!liff.isLoggedIn()) {
-      liff.login({ redirectUri: location.href });
+      liff.login({
+        redirectUri: location.href
+      });
       return;
     }
 
     liffReady = true;
 
+    // 更新 Navbar LINE 頭像及名稱
+    await updateNavbarProfile();
+
     const me = await api("me");
     user = me.employee;
 
-    if ($("profile")) $("profile").textContent = user.display_name;
+    // 保留原本 profile 區塊
+    if ($("profile")) {
+      $("profile").textContent = user.display_name;
+    }
 
     if ($("inBtn")) $("inBtn").disabled = false;
     if ($("outBtn")) $("outBtn").disabled = false;
@@ -268,11 +350,16 @@ async function init() {
     await loadHistory();
 
     const action = new URLSearchParams(location.search).get("action");
+
     if (action === "checkin") punch("checkin");
     if (action === "checkout") punch("checkout");
+
     if (action === "history" && $("history")) {
-      $("history").scrollIntoView({ behavior: "smooth" });
+      $("history").scrollIntoView({
+        behavior: "smooth"
+      });
     }
+
   } catch (e) {
     show(e.message, "err");
     console.error("系統初始化失敗：", e);
@@ -283,9 +370,11 @@ async function init() {
 if ($("inBtn")) {
   $("inBtn").addEventListener("click", () => punch("checkin"));
 }
+
 if ($("outBtn")) {
   $("outBtn").addEventListener("click", () => punch("checkout"));
 }
+
 if ($("refreshBtn")) {
   $("refreshBtn").addEventListener("click", () => {
     loadHistory().catch(e => show(e.message, "err"));
