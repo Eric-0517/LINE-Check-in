@@ -155,7 +155,6 @@ function render(data) {
 
   const stats = data.stats || {};
 
-  // 保存後端期間累計統計
   employeeTotals = Array.isArray(data.employee_totals)
     ? data.employee_totals
     : [];
@@ -385,7 +384,6 @@ async function exportCSV() {
 
   try {
     button.disabled = true;
-    status("正在製作 CSV 檔案…");
 
     const startDate = $("startDate").value;
     const endDate = $("endDate").value;
@@ -478,36 +476,71 @@ async function exportCSV() {
       row.map(csvCell).join(",")
     ).join("\r\n");
 
-    const blob = new Blob(
-      ["\ufeff" + csv],
-      { type: "text/csv;charset=utf-8" }
-    );
-
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-
-    link.href = url;
-    link.download =
+    // 檔案名稱
+    const filename =
       `上寮社區志工出勤_${startDate}_${endDate}.csv`;
 
-    link.style.display = "none";
-    document.body.appendChild(link);
+    // ------------------------------------
+    // 上傳 CSV 至 Supabase 私有 Storage
+    // ------------------------------------
 
-    link.click();
+    status("正在上傳 CSV，請稍候…");
 
-    // 延後釋放網址，兼顧 LINE 內建瀏覽器
-    setTimeout(() => {
-      link.remove();
-      URL.revokeObjectURL(url);
-    }, 60000);
+    const result = await api("admin_export", {
+      csv,
+      filename,
+    });
+
+    if (!result.success || !result.download_url) {
+      throw new Error("無法取得 CSV 下載連結。");
+    }
+
+    // ------------------------------------
+    // 開啟外部瀏覽器
+    // ------------------------------------
+
+    status("CSV 已產生，正在開啟外部瀏覽器…");
+
+    if (typeof liff !== "undefined" && liff.isInClient()) {
+      liff.openWindow({
+        url: result.download_url,
+        external: true,
+      });
+    } else {
+      // 非 LINE 環境使用新分頁
+      const newWindow = window.open(
+        result.download_url,
+        "_blank",
+        "noopener,noreferrer"
+      );
+
+      if (!newWindow) {
+        // 彈出視窗被封鎖時，提供可點擊的下載連結
+        const link = document.createElement("a");
+
+        link.href = result.download_url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = "點此開啟 CSV 下載";
+
+        link.style.display = "block";
+        link.style.marginTop = "10px";
+
+        $("adminStatus").appendChild(link);
+      }
+    }
 
     status(
-      `CSV 已建立，共 ${rows.length} 筆出勤資料。期間總服務時數：${formatDuration(periodTotalMinutes)}。`
+      `CSV 已成功產生，共 ${rows.length} 筆出勤資料。期間總服務時數：${formatDuration(periodTotalMinutes)}。`
     );
 
   } catch (error) {
     console.error("CSV 匯出錯誤：", error);
-    status("CSV 匯出失敗：" + error.message, true);
+
+    status(
+      "CSV 匯出失敗：" + error.message,
+      true
+    );
 
   } finally {
     button.disabled = rows.length === 0;
