@@ -226,3 +226,331 @@ tbody td[colspan]{padding:32px 12px;color:var(--text-muted);text-align:center}
   cursor: not-allowed;
   transform: none;
 }
+
+
+/* ========================================
+   Navbar
+======================================== */
+
+.top {
+  background: #16161a !important;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.7rem;
+  padding: 0.85rem 1rem;
+  min-height: 4.25rem;
+  box-sizing: border-box;
+}
+
+.top .brand {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+  color: #fff;
+  font-size: 0.95rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.navbar-avatar {
+  width: 2.4rem;
+  height: 2.4rem;
+  flex-shrink: 0;
+  position: relative;
+  overflow: hidden;
+  border-radius: 50%;
+  background: linear-gradient(150deg, #4e1e67, #ca2b95);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(202, 43, 149, 0.25);
+}
+
+.navbar-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+  display: block;
+}
+
+.navbar-avatar-fallback {
+  display: none;
+  color: #fff;
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+
+.navbar-avatar.fallback img {
+  display: none;
+}
+
+.navbar-avatar.fallback .navbar-avatar-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+#navbarGreeting {
+  color: #fff;
+  display: inline-block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 48vw;
+}
+
+.navbar-location {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  flex-shrink: 0;
+  padding: 0.45rem 0.8rem;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.95);
+  font-size: 0.8rem;
+  font-weight: 600;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.navbar-location-icon {
+  color: #d78aff;
+  font-size: 1rem;
+  line-height: 1;
+}
+
+#navbarDistance {
+  white-space: nowrap;
+}
+
+/* ========================================
+   日期與電子時鐘
+======================================== */
+
+.date {
+  text-align: center;
+  font-size: clamp(25px, 6vw, 34px);
+  font-weight: 800;
+  color: #3156d3;
+  margin-top: 28px;
+  letter-spacing: 1px;
+}
+
+.clock {
+  text-align: center;
+  font-size: clamp(48px, 12vw, 76px);
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: 2px;
+  color: #172033;
+  margin: 8px 0 24px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ========================================
+   簽到簽退按鈕
+======================================== */
+
+.actions {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 24px 0;
+  align-items: stretch;
+}
+
+.actions button {
+  width: 100% !important;
+  aspect-ratio: 1 / 1;
+  height: auto !important;
+  min-height: 0 !important;
+  border: none;
+  border-radius: 22px;
+  font-size: clamp(25px, 7vw, 36px);
+  font-weight: 900;
+  letter-spacing: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 16px rgba(0,0,0,.12);
+  transition: transform .15s, opacity .15s;
+}
+
+.actions button:active:not(:disabled) {
+  transform: scale(.96);
+}
+
+.actions button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.actions .primary {
+  background: #3988f5;
+  color: white;
+}
+
+.actions .secondary {
+  background: #ff5555;
+  color: white;
+}
+
+/* ========================================
+   定位資訊
+======================================== */
+
+.location {
+  text-align: center;
+  font-size: 15px;
+  margin-top: 12px;
+  line-height: 1.6;
+}
+
+#locationRetryBtn {
+  display: block;
+  margin: 12px auto 4px;
+  min-height: 40px;
+  padding: 9px 20px;
+  border: 1px solid rgba(49, 86, 211, .2);
+  border-radius: 999px;
+  background: #f0f3ff;
+  color: #3156d3;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background .2s, transform .2s;
+}
+
+#locationRetryBtn:hover:not(:disabled) {
+  background: #e2e9ff;
+  transform: translateY(-1px);
+}
+
+#locationRetryBtn:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+/* ========================================
+   狀態訊息
+======================================== */
+
+#status {
+  text-align: center;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+/* ========================================
+   Loading Spinner
+======================================== */
+
+#pageLoading {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 15px;
+  background: rgba(243, 243, 245, 0.98);
+  opacity: 1;
+  visibility: visible;
+  transition: opacity .35s ease, visibility .35s ease;
+}
+
+#pageLoading.hide {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.spinner {
+  width: 46px;
+  height: 46px;
+  border: 4px solid #ededf0;
+  border-top: 4px solid #ca2b95;
+  border-right: 4px solid #4e1e67;
+  border-radius: 50%;
+  animation: loadingSpin .8s linear infinite;
+  flex-shrink: 0;
+}
+
+.loading-title {
+  color: #1a1a1a;
+  font-size: 16px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.loading-text {
+  color: #737378;
+  font-size: 13px;
+  text-align: center;
+}
+
+@keyframes loadingSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ========================================
+   手機版
+======================================== */
+
+@media (max-width: 380px) {
+  .top {
+    padding: 0.75rem 0.65rem;
+    gap: 0.4rem;
+  }
+
+  .top .brand {
+    gap: 0.45rem;
+    font-size: 0.82rem;
+  }
+
+  .navbar-avatar {
+    width: 2.1rem;
+    height: 2.1rem;
+  }
+
+  #navbarGreeting {
+    max-width: 42vw;
+  }
+
+  .navbar-location {
+    padding: 0.4rem 0.55rem;
+    font-size: 0.72rem;
+    gap: 0.25rem;
+  }
+
+  .actions {
+    gap: 10px;
+  }
+
+  .actions button {
+    border-radius: 17px;
+    letter-spacing: 1px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 2s;
+  }
+}
