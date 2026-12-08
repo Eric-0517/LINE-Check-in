@@ -1,4 +1,3 @@
-
 <!doctype html>
 <html lang="zh-Hant">
 <head>
@@ -9,261 +8,19 @@
   <link rel="stylesheet" href="style.css">
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
   <script src="config.js"></script>
-
-  <style>
-    /* Navbar */
-    .top {
-      background: #16161a !important;
-      color: #fff;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.7rem;
-      padding: 0.85rem 1rem;
-      min-height: 4.25rem;
-      box-sizing: border-box;
-    }
-
-    .top .brand {
-      display: flex;
-      flex-direction: row;
-      align-items: center;
-      gap: 0.65rem;
-      min-width: 0;
-      color: #fff;
-      font-size: 0.95rem;
-      font-weight: 700;
-      white-space: nowrap;
-    }
-
-    .navbar-avatar {
-      width: 2.4rem;
-      height: 2.4rem;
-      flex-shrink: 0;
-      position: relative;
-      overflow: hidden;
-      border-radius: 50%;
-      background: linear-gradient(150deg, #4e1e67, #ca2b95);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      box-shadow: 0 2px 8px rgba(202, 43, 149, 0.25);
-    }
-
-    .navbar-avatar img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      border-radius: 50%;
-      display: block;
-    }
-
-    .navbar-avatar-fallback {
-      display: none;
-      color: #fff;
-      font-size: 0.95rem;
-      font-weight: 800;
-    }
-
-    .navbar-avatar.fallback img {
-      display: none;
-    }
-
-    .navbar-avatar.fallback .navbar-avatar-fallback {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      width: 100%;
-      height: 100%;
-    }
-
-    #navbarGreeting {
-      color: #fff;
-      display: inline-block;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      max-width: 48vw;
-    }
-
-    .navbar-location {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.4rem;
-      flex-shrink: 0;
-      padding: 0.45rem 0.8rem;
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.08);
-      color: rgba(255, 255, 255, 0.95);
-      font-size: 0.8rem;
-      font-weight: 600;
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-    }
-
-    .navbar-location-icon {
-      color: #d78aff;
-      font-size: 1rem;
-      line-height: 1;
-    }
-
-    #navbarDistance {
-      white-space: nowrap;
-    }
-
-    /* 日期 */
-    .date {
-      text-align: center;
-      font-size: clamp(25px, 6vw, 34px);
-      font-weight: 800;
-      color: #3156d3;
-      margin-top: 28px;
-      letter-spacing: 1px;
-    }
-
-    /* 電子時鐘 */
-    .clock {
-      text-align: center;
-      font-size: clamp(48px, 12vw, 76px);
-      font-weight: 900;
-      line-height: 1.2;
-      letter-spacing: 2px;
-      color: #172033;
-      margin: 8px 0 24px;
-      font-variant-numeric: tabular-nums;
-    }
-
-    /* 簽到簽退按鈕排列 */
-    .actions {
-      display: grid !important;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 14px;
-      margin: 24px 0;
-      align-items: stretch;
-    }
-
-    /* 正方形按鈕 */
-    .actions button {
-      width: 100% !important;
-      aspect-ratio: 1 / 1;
-      height: auto !important;
-      min-height: 0 !important;
-      border: none;
-      border-radius: 22px;
-      font-size: clamp(25px, 7vw, 36px);
-      font-weight: 900;
-      letter-spacing: 3px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      box-shadow: 0 6px 16px rgba(0,0,0,.12);
-      transition: transform .15s, opacity .15s;
-    }
-
-    .actions button:active:not(:disabled) {
-      transform: scale(.96);
-    }
-
-    .actions button:disabled {
-      opacity: .45;
-      cursor: not-allowed;
-    }
-
-    /* 簽到 */
-    .actions .primary {
-      background: #3988f5;
-      color: white;
-    }
-
-    /* 簽退 */
-    .actions .secondary {
-      background: #ff5555;
-      color: white;
-    }
-
-    /* 定位資訊 */
-    .location {
-      text-align: center;
-      font-size: 15px;
-      margin-top: 12px;
-      line-height: 1.6;
-    }
-
-    /* 重新定位按鈕 */
-    #locationRetryBtn {
-      display: block;
-      margin: 12px auto 4px;
-      min-height: 40px;
-      padding: 9px 20px;
-      border: 1px solid rgba(49, 86, 211, .2);
-      border-radius: 999px;
-      background: #f0f3ff;
-      color: #3156d3;
-      font-size: 14px;
-      font-weight: 800;
-      cursor: pointer;
-      transition: background .2s, transform .2s;
-    }
-
-    #locationRetryBtn:hover:not(:disabled) {
-      background: #e2e9ff;
-      transform: translateY(-1px);
-    }
-
-    #locationRetryBtn:disabled {
-      opacity: .5;
-      cursor: not-allowed;
-    }
-
-    /* 狀態訊息 */
-    #status {
-      text-align: center;
-      font-size: 15px;
-      line-height: 1.6;
-    }
-
-    /* 手機版 */
-    @media (max-width: 380px) {
-      .top {
-        padding: 0.75rem 0.65rem;
-        gap: 0.4rem;
-      }
-
-      .top .brand {
-        gap: 0.45rem;
-        font-size: 0.82rem;
-      }
-
-      .navbar-avatar {
-        width: 2.1rem;
-        height: 2.1rem;
-      }
-
-      #navbarGreeting {
-        max-width: 42vw;
-      }
-
-      .navbar-location {
-        padding: 0.4rem 0.55rem;
-        font-size: 0.72rem;
-        gap: 0.25rem;
-      }
-
-      .actions {
-        gap: 10px;
-      }
-
-      .actions button {
-        border-radius: 17px;
-        letter-spacing: 1px;
-      }
-    }
-  </style>
 </head>
 
 <body>
+
+  <!-- 全畫面載入動畫 -->
+  <div id="pageLoading" aria-live="polite">
+    <div class="spinner"></div>
+    <div class="loading-title">上寮社區志工打卡系統</div>
+    <div class="loading-text" id="loadingText">
+      正在初始化系統，請稍候…
+    </div>
+  </div>
+
   <main class="shell">
 
     <!-- Navbar -->
@@ -357,6 +114,31 @@
 
   </main>
 
+  <!-- Loading 控制 -->
+  <script>
+    window.showPageLoading = function(message) {
+      const loading = document.getElementById("pageLoading");
+      const text = document.getElementById("loadingText");
+
+      if (text && message) {
+        text.textContent = message;
+      }
+
+      if (loading) {
+        loading.classList.remove("hide");
+      }
+    };
+
+    window.hidePageLoading = function() {
+      const loading = document.getElementById("pageLoading");
+
+      if (loading) {
+        loading.classList.add("hide");
+      }
+    };
+  </script>
+
   <script src="app.js"></script>
+
 </body>
 </html>
