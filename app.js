@@ -19,8 +19,10 @@ function formatDuration(minutes) {
   const value = Math.max(0, Number(minutes) || 0);
   const hours = Math.floor(value / 60);
   const mins = value % 60;
+
   if (hours === 0) return `${mins} 分鐘`;
   if (mins === 0) return `${hours} 小時`;
+
   return `${hours} 小時 ${mins} 分`;
 }
 
@@ -71,7 +73,7 @@ async function updateNavbarProfile() {
   try {
     const profile = await liff.getProfile();
 
-    // LINE 顯示名稱
+    // LINE 顯示名稱與你好！保持同一行
     if (greeting) {
       greeting.textContent =
         `${profile.displayName || "志工"} 你好！`;
@@ -96,6 +98,21 @@ async function updateNavbarProfile() {
 
     setAvatarFallback();
   }
+}
+
+// 更新 Navbar 定位精度
+function updateNavbarDistance(accuracy) {
+  const distanceElement = $("navbarDistance");
+
+  if (!distanceElement) return;
+
+  if (accuracy == null || !Number.isFinite(Number(accuracy))) {
+    distanceElement.textContent = "尚未定位";
+    return;
+  }
+
+  distanceElement.textContent =
+    `${Math.round(Number(accuracy))} 公尺`;
 }
 
 // 取得 LINE ID Token
@@ -252,10 +269,14 @@ async function punch(kind) {
     async pos => {
       const { latitude, longitude, accuracy } = pos.coords;
 
+      // 更新原本定位資訊
       if (locationElement) {
         locationElement.textContent =
           `定位精度約 ${Math.round(accuracy)} 公尺`;
       }
+
+      // 同步更新 Navbar 右側定位膠囊
+      updateNavbarDistance(accuracy);
 
       try {
         show("定位完成，正在驗證定位範圍…");
@@ -301,6 +322,13 @@ async function punch(kind) {
         locationElement.textContent = msg;
       }
 
+      // 定位失敗時保留原本膠囊文字
+      const navbarDistance = $("navbarDistance");
+
+      if (navbarDistance) {
+        navbarDistance.textContent = "定位失敗";
+      }
+
       btn.disabled = false;
     },
 
@@ -338,7 +366,7 @@ async function init() {
     const me = await api("me");
     user = me.employee;
 
-    // 保留原本 profile 區塊
+    // 保留原本 profile 區塊（若 HTML 有此元素）
     if ($("profile")) {
       $("profile").textContent = user.display_name;
     }
