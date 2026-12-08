@@ -1,4 +1,3 @@
-
 const cfg = window.APP_CONFIG;
 const $ = id => document.getElementById(id);
 
@@ -6,10 +5,41 @@ let user = null;
 let liffReady = false;
 let locationReady = false;
 let punchBusy = false;
+let locationBusy = false;
 
-// 頁面載入時，立即鎖定簽到及簽退按鈕
+// ==============================
+// Loading 動畫控制
+// ==============================
+
+function showPageLoading(message = "資料載入中，請稍候…") {
+  if (window.showPageLoading) {
+    window.showPageLoading(message);
+    return;
+  }
+
+  const loading = $("pageLoading");
+  const text = $("loadingText");
+
+  if (text) text.textContent = message;
+  if (loading) loading.classList.remove("hide");
+}
+
+function hidePageLoading() {
+  if (window.hidePageLoading) {
+    window.hidePageLoading();
+    return;
+  }
+
+  const loading = $("pageLoading");
+  if (loading) loading.classList.add("hide");
+}
+
+// ==============================
+// 打卡按鈕控制
+// ==============================
+
 function setPunchButtons() {
-  const disabled = !locationReady || punchBusy;
+  const disabled = !locationReady || punchBusy || locationBusy;
 
   if ($("inBtn")) $("inBtn").disabled = disabled;
   if ($("outBtn")) $("outBtn").disabled = disabled;
@@ -37,7 +67,10 @@ function formatDuration(minutes) {
   return `${hours} 小時 ${mins} 分`;
 }
 
+// ==============================
 // 日期與時間
+// ==============================
+
 function tick() {
   const now = new Date();
 
@@ -63,7 +96,10 @@ function tick() {
 tick();
 setInterval(tick, 1000);
 
-// 頭像載入失敗時使用漸層備用頭貼
+// ==============================
+// LINE 頭像
+// ==============================
+
 function setAvatarFallback() {
   const avatar = $("navbarAvatar");
 
@@ -105,7 +141,10 @@ async function updateNavbarProfile() {
   }
 }
 
-// 更新 Navbar 定位精度
+// ==============================
+// Navbar 定位資訊
+// ==============================
+
 function updateNavbarDistance(accuracy) {
   const distanceElement = $("navbarDistance");
 
@@ -123,7 +162,10 @@ function updateNavbarDistance(accuracy) {
     `${Math.round(Number(accuracy))} 公尺`;
 }
 
-// 定位錯誤訊息
+// ==============================
+// GPS 定位
+// ==============================
+
 function getLocationErrorMessage(error) {
   if (error.code === 1) {
     return "請允許 LINE 使用定位權限後再試一次。";
@@ -176,11 +218,25 @@ function updateLocationDisplay(position) {
   updateNavbarDistance(accuracy);
 }
 
+// ==============================
 // 初次定位／重新定位
+// ==============================
+
 async function initializeLocation() {
+  if (locationBusy || punchBusy) return false;
+
   locationReady = false;
+  locationBusy = true;
+
   setPunchButtons();
 
+  const retryBtn = $("locationRetryBtn");
+
+  if (retryBtn) {
+    retryBtn.disabled = true;
+  }
+
+  showPageLoading("正在取得 GPS 定位，請稍候…");
   show("正在取得 GPS 定位，請稍候…");
 
   const locationElement = $("location");
@@ -191,12 +247,16 @@ async function initializeLocation() {
 
   updateNavbarDistance(null);
 
+  let success = false;
+
   try {
     const position = await getGPSPosition();
 
     updateLocationDisplay(position);
 
     locationReady = true;
+    success = true;
+
     setPunchButtons();
 
     show(
@@ -208,9 +268,9 @@ async function initializeLocation() {
 
   } catch (error) {
     locationReady = false;
-    setPunchButtons();
 
-    const message = error.message || "定位失敗，請重新嘗試。";
+    const message =
+      error.message || "定位失敗，請重新嘗試。";
 
     show(message, "err");
 
@@ -221,10 +281,30 @@ async function initializeLocation() {
     updateNavbarDistance(null);
 
     return false;
+
+  } finally {
+    locationBusy = false;
+
+    setPunchButtons();
+
+    // 定位完成後才允許使用者重新定位
+    if (retryBtn) {
+      retryBtn.disabled = false;
+    }
+
+    // 無論成功或失敗，都關閉載入動畫
+    hidePageLoading();
+
+    if (!success) {
+      console.warn("GPS 定位未完成，打卡按鈕維持鎖定。");
+    }
   }
 }
 
-// 取得 LINE ID Token
+// ==============================
+// LINE ID Token
+// ==============================
+
 function getCurrentIdToken() {
   if (!liffReady || !liff.isLoggedIn()) {
     throw new Error("LINE 尚未登入，請重新開啟打卡頁面。");
@@ -239,7 +319,10 @@ function getCurrentIdToken() {
   return token;
 }
 
+// ==============================
 // API 呼叫
+// ==============================
+
 async function api(action, body = {}) {
   const idToken = getCurrentIdToken();
 
@@ -283,7 +366,10 @@ async function api(action, body = {}) {
   return data;
 }
 
+// ==============================
 // 累積時數摘要
+// ==============================
+
 function renderTotalHours(totalMinutes) {
   const historyElement = $("history");
   if (!historyElement) return;
@@ -309,7 +395,10 @@ function renderTotalHours(totalMinutes) {
   `;
 }
 
-// 載入出勤紀錄與累積時數
+// ==============================
+// 載入出勤紀錄
+// ==============================
+
 async function loadHistory() {
   const historyElement = $("history");
 
@@ -354,10 +443,12 @@ async function loadHistory() {
     : '<div class="record">目前沒有出勤紀錄</div>';
 }
 
+// ==============================
 // 簽到／簽退
+// ==============================
+
 async function punch(kind) {
-  // 尚未定位或正在打卡時，不允許執行
-  if (!locationReady || punchBusy) {
+  if (!locationReady || punchBusy || locationBusy) {
     show("請先完成 GPS 定位，才能進行簽到或簽退。", "err");
     return;
   }
@@ -370,6 +461,12 @@ async function punch(kind) {
 
   const locationElement = $("location");
 
+  showPageLoading(
+    kind === "checkin"
+      ? "正在處理簽到，請稍候…"
+      : "正在處理簽退，請稍候…"
+  );
+
   try {
     show("正在重新取得最新 GPS 定位，請稍候…");
 
@@ -377,7 +474,6 @@ async function punch(kind) {
       locationElement.textContent = "正在重新定位…";
     }
 
-    // 打卡時重新取得最新位置，不使用初次定位的舊座標
     const position = await getGPSPosition();
 
     const {
@@ -407,12 +503,12 @@ async function punch(kind) {
       "ok"
     );
 
+    showPageLoading("正在更新出勤紀錄…");
     await loadHistory();
 
   } catch (error) {
     show(error.message || "打卡失敗，請稍後再試。", "err");
 
-    // 如果是定位錯誤，重新鎖定按鈕
     if (
       error.message &&
       (
@@ -433,65 +529,98 @@ async function punch(kind) {
   } finally {
     punchBusy = false;
     setPunchButtons();
+    hidePageLoading();
   }
 }
 
-// 初始化 LIFF
-async function init() {
-  try {
-    // 預設鎖定打卡按鈕
-    locationReady = false;
-    punchBusy = false;
-    setPunchButtons();
+// ==============================
+// 初始化 LIFF 與系統
+// ==============================
 
+async function init() {
+  // 頁面開始初始化，維持全畫面載入動畫
+  showPageLoading("正在初始化系統…");
+
+  locationReady = false;
+  punchBusy = false;
+  locationBusy = false;
+
+  setPunchButtons();
+
+  if ($("locationRetryBtn")) {
+    $("locationRetryBtn").disabled = true;
+  }
+
+  try {
+    // 檢查設定
     if (!cfg || !cfg.LIFF_ID || cfg.LIFF_ID.includes("請填")) {
       throw new Error("請先設定 public/config.js 的 LIFF_ID。");
     }
+
+    // 1. 初始化 LIFF
+    showPageLoading("正在初始化 LINE…");
 
     await liff.init({
       liffId: cfg.LIFF_ID
     });
 
+    // 2. 檢查登入
     if (!liff.isLoggedIn()) {
+      showPageLoading("正在前往 LINE 登入…");
+
       liff.login({
         redirectUri: location.href
       });
+
       return;
     }
 
     liffReady = true;
 
-    // 更新 Navbar LINE 頭像及名稱
+    // 3. 取得 LINE 個人資料
+    showPageLoading("正在載入使用者資料…");
+
     await updateNavbarProfile();
 
-    // 驗證 LINE 使用者
+    // 4. 驗證 LINE 使用者
+    showPageLoading("正在驗證 LINE 身分…");
+
     const me = await api("me");
     user = me.employee;
 
-    if ($("profile")) {
+    if ($("profile") && user) {
       $("profile").textContent = user.display_name;
     }
+
+    // 5. 載入歷史紀錄
+    showPageLoading("正在載入出勤紀錄…");
+
+    await loadHistory();
 
     // 開放歷史紀錄重新整理
     if ($("refreshBtn")) {
       $("refreshBtn").disabled = false;
     }
 
-    // 載入歷史紀錄
-    await loadHistory();
+    // 6. 最後才開始 GPS 定位
+    // initializeLocation 會在定位完成後自行關閉 Loading
+    showPageLoading("正在取得 GPS 定位…");
 
-    // 自動取得 GPS，成功後才開放打卡按鈕
-    await initializeLocation();
+    const gpsSuccess = await initializeLocation();
 
-    // 處理 LINE 圖文選單帶入的操作
+    if (!gpsSuccess) {
+      console.warn("GPS 尚未成功，簽到及簽退按鈕保持鎖定。");
+    }
+
+    // 7. 處理 LINE 圖文選單帶入的操作
     const action = new URLSearchParams(location.search).get("action");
 
     if (action === "checkin" && locationReady) {
-      punch("checkin");
+      await punch("checkin");
     }
 
     if (action === "checkout" && locationReady) {
-      punch("checkout");
+      await punch("checkout");
     }
 
     if (action === "history" && $("history")) {
@@ -504,12 +633,23 @@ async function init() {
     locationReady = false;
     setPunchButtons();
 
-    show(error.message, "err");
+    show(error.message || "系統初始化失敗，請重新整理頁面。", "err");
+
     console.error("系統初始化失敗：", error);
+
+    hidePageLoading();
+
+    if ($("locationRetryBtn")) {
+      $("locationRetryBtn").disabled = false;
+    }
   }
 }
 
-// 簽到／簽退按鈕事件
+// ==============================
+// 事件綁定
+// ==============================
+
+// 簽到
 if ($("inBtn")) {
   $("inBtn").disabled = true;
 
@@ -518,6 +658,7 @@ if ($("inBtn")) {
   });
 }
 
+// 簽退
 if ($("outBtn")) {
   $("outBtn").disabled = true;
 
@@ -528,17 +669,31 @@ if ($("outBtn")) {
 
 // 歷史紀錄重新整理
 if ($("refreshBtn")) {
-  $("refreshBtn").addEventListener("click", () => {
-    loadHistory().catch(error => {
+  $("refreshBtn").addEventListener("click", async () => {
+    if ($("refreshBtn")) {
+      $("refreshBtn").disabled = true;
+    }
+
+    showPageLoading("正在更新出勤紀錄…");
+
+    try {
+      await loadHistory();
+    } catch (error) {
       show(error.message, "err");
-    });
+    } finally {
+      if ($("refreshBtn")) {
+        $("refreshBtn").disabled = false;
+      }
+
+      hidePageLoading();
+    }
   });
 }
 
-// 手動重新定位按鈕（HTML 有此 ID 時才會啟用）
+// 手動重新定位
 if ($("locationRetryBtn")) {
   $("locationRetryBtn").addEventListener("click", () => {
-    if (punchBusy) return;
+    if (punchBusy || locationBusy) return;
     initializeLocation();
   });
 }
