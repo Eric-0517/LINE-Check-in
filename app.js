@@ -1,4 +1,3 @@
-
 const cfg = window.APP_CONFIG;
 const $ = id => document.getElementById(id);
 
@@ -9,58 +8,97 @@ let punchBusy = false;
 let locationBusy = false;
 
 // ==============================
-// SweetAlert2 載入與提示控制
+// SweetAlert2 載入與控制
 // ==============================
 
-let sweetAlertReady = null;
+let sweetAlertPromise = null;
 
 function ensureSweetAlert2() {
-  if (window.Swal) return Promise.resolve();
-  if (sweetAlertReady) return sweetAlertReady;
+  if (window.Swal) {
+    return Promise.resolve(true);
+  }
 
-  sweetAlertReady = new Promise((resolve, reject) => {
+  if (sweetAlertPromise) {
+    return sweetAlertPromise;
+  }
+
+  sweetAlertPromise = new Promise(resolve => {
     const script = document.createElement("script");
+
     script.src = "https://cdn.jsdelivr.net/npm/sweetalert2@11";
 
     script.onload = () => {
-      if (window.Swal) {
-        resolve();
-      } else {
-        reject(new Error("SweetAlert2 載入失敗。"));
-      }
+      resolve(!!window.Swal);
     };
 
     script.onerror = () => {
-      reject(new Error("無法載入 SweetAlert2。"));
+      console.warn("SweetAlert2 載入失敗。");
+      resolve(false);
     };
 
     document.head.appendChild(script);
   });
 
-  return sweetAlertReady;
+  return sweetAlertPromise;
 }
 
 // ==============================
-// 原本頁面載入提示
+// SweetAlert2 打卡結果提示
+// ==============================
+
+async function showPunchAlert(type, message) {
+  const loaded = await ensureSweetAlert2();
+
+  if (loaded && window.Swal) {
+    return window.Swal.fire({
+      icon: type === "success" ? "success" : "error",
+
+      title: type === "success"
+        ? "打卡成功"
+        : "打卡失敗",
+
+      text: message,
+
+      confirmButtonText: "確定",
+
+      confirmButtonColor: type === "success"
+        ? "#2563eb"
+        : "#dc2626",
+
+      allowOutsideClick: false,
+      allowEscapeKey: true
+    });
+  }
+
+  // SweetAlert2 無法載入時，使用原本頁面提示
+  show(
+    message,
+    type === "success" ? "ok" : "err"
+  );
+}
+
+// ==============================
+// Loading 動畫控制
 // ==============================
 
 function openLoading(message = "資料載入中，請稍候…") {
-  const status = $("status");
+  const loading = $("pageLoading");
+  const text = $("loadingText");
 
-  if (status) {
-    status.textContent = message;
-    status.className = "notice";
-    status.dataset.loading = "true";
+  if (text) {
+    text.textContent = message;
+  }
+
+  if (loading) {
+    loading.classList.remove("hide");
   }
 }
 
 function closeLoading() {
-  const status = $("status");
+  const loading = $("pageLoading");
 
-  if (status && status.dataset.loading === "true") {
-    status.textContent = "";
-    status.className = "notice";
-    delete status.dataset.loading;
+  if (loading) {
+    loading.classList.add("hide");
   }
 }
 
@@ -69,52 +107,50 @@ function closeLoading() {
 // ==============================
 
 function setPunchButtons() {
-  const disabled = !locationReady || punchBusy || locationBusy;
+  const disabled =
+    !locationReady ||
+    punchBusy ||
+    locationBusy;
 
-  if ($("inBtn")) $("inBtn").disabled = disabled;
-  if ($("outBtn")) $("outBtn").disabled = disabled;
+  if ($("inBtn")) {
+    $("inBtn").disabled = disabled;
+  }
+
+  if ($("outBtn")) {
+    $("outBtn").disabled = disabled;
+  }
 }
+
+// ==============================
+// 原本頁面提示
+// ==============================
 
 function show(message, type = "") {
-  const statusElement = $("status");
+  const status = $("status");
 
-  if (statusElement) {
-    delete statusElement.dataset.loading;
+  if (status) {
+    status.textContent = message;
+    status.className = "notice " + type;
   }
-
-  if (!window.Swal) {
-    const status = $("status");
-
-    if (status) {
-      status.textContent = message;
-      status.className = "notice " + type;
-    }
-
-    console.log(message);
-    return;
-  }
-
-  const isError = type === "err";
-  const isSuccess = type === "ok";
-
-  window.Swal.fire({
-    toast: true,
-    position: "top",
-    icon: isError ? "error" : isSuccess ? "success" : "info",
-    title: message,
-    showConfirmButton: false,
-    timer: isError ? 4500 : 2600,
-    timerProgressBar: true
-  });
 }
+
+// ==============================
+// 時數格式
+// ==============================
 
 function formatDuration(minutes) {
   const value = Math.max(0, Number(minutes) || 0);
+
   const hours = Math.floor(value / 60);
   const mins = value % 60;
 
-  if (hours === 0) return `${mins} 分鐘`;
-  if (mins === 0) return `${hours} 小時`;
+  if (hours === 0) {
+    return `${mins} 分鐘`;
+  }
+
+  if (mins === 0) {
+    return `${hours} 小時`;
+  }
 
   return `${hours} 小時 ${mins} 分`;
 }
@@ -131,14 +167,16 @@ function tick() {
   const day = String(now.getDate()).padStart(2, "0");
 
   if ($("date")) {
-    $("date").textContent = `${year}/${month}/${day}`;
+    $("date").textContent =
+      `${year}/${month}/${day}`;
   }
 
   if ($("clock")) {
-    $("clock").textContent = now.toLocaleTimeString(
-      "zh-TW",
-      { hour12: false }
-    );
+    $("clock").textContent =
+      now.toLocaleTimeString(
+        "zh-TW",
+        { hour12: false }
+      );
   }
 }
 
@@ -165,19 +203,27 @@ async function updateNavbarProfile() {
     const profile = await liff.getProfile();
 
     if (greeting) {
-      greeting.textContent = `${profile.displayName || "志工"} 你好！`;
+      greeting.textContent =
+        `${profile.displayName || "志工"} 你好！`;
     }
 
     if (avatar) {
       if (profile.pictureUrl) {
-        avatar.onerror = () => setAvatarFallback();
+        avatar.onerror = () => {
+          setAvatarFallback();
+        };
+
         avatar.src = profile.pictureUrl;
       } else {
         setAvatarFallback();
       }
     }
+
   } catch (error) {
-    console.warn("無法取得 LINE 個人資料：", error);
+    console.warn(
+      "無法取得 LINE 個人資料：",
+      error
+    );
 
     if (greeting) {
       greeting.textContent = "志工 你好！";
@@ -196,12 +242,16 @@ function updateNavbarDistance(accuracy) {
 
   if (!distanceElement) return;
 
-  if (accuracy == null || !Number.isFinite(Number(accuracy))) {
+  if (
+    accuracy == null ||
+    !Number.isFinite(Number(accuracy))
+  ) {
     distanceElement.textContent = "尚未定位";
     return;
   }
 
-  distanceElement.textContent = `${Math.round(Number(accuracy))} 公尺`;
+  distanceElement.textContent =
+    `${Math.round(Number(accuracy))} 公尺`;
 }
 
 // ==============================
@@ -227,13 +277,22 @@ function getLocationErrorMessage(error) {
 function getGPSPosition() {
   return new Promise((resolve, reject) => {
     if (!navigator.geolocation) {
-      reject(new Error("此裝置不支援定位功能。"));
+      reject(
+        new Error("此裝置不支援定位功能。")
+      );
+
       return;
     }
 
     navigator.geolocation.getCurrentPosition(
       position => resolve(position),
-      error => reject(new Error(getLocationErrorMessage(error))),
+
+      error => {
+        reject(
+          new Error(getLocationErrorMessage(error))
+        );
+      },
+
       {
         enableHighAccuracy: true,
         timeout: 20000,
@@ -260,7 +319,9 @@ function updateLocationDisplay(position) {
 // ==============================
 
 async function initializeLocation() {
-  if (locationBusy || punchBusy) return false;
+  if (locationBusy || punchBusy) {
+    return false;
+  }
 
   locationReady = false;
   locationBusy = true;
@@ -269,9 +330,13 @@ async function initializeLocation() {
 
   const retryBtn = $("locationRetryBtn");
 
-  if (retryBtn) retryBtn.disabled = true;
+  if (retryBtn) {
+    retryBtn.disabled = true;
+  }
 
   openLoading("正在取得 GPS 定位，請稍候…");
+
+  show("正在取得 GPS 定位，請稍候…");
 
   const locationElement = $("location");
 
@@ -301,7 +366,8 @@ async function initializeLocation() {
   } catch (error) {
     locationReady = false;
 
-    const message = error.message || "定位失敗，請重新嘗試。";
+    const message =
+      error.message || "定位失敗，請重新嘗試。";
 
     show(message, "err");
 
@@ -318,12 +384,16 @@ async function initializeLocation() {
 
     setPunchButtons();
 
-    if (retryBtn) retryBtn.disabled = false;
+    if (retryBtn) {
+      retryBtn.disabled = false;
+    }
 
     closeLoading();
 
     if (!success) {
-      console.warn("GPS 定位未完成，打卡按鈕維持鎖定。");
+      console.warn(
+        "GPS 定位未完成，打卡按鈕維持鎖定。"
+      );
     }
   }
 }
@@ -334,13 +404,18 @@ async function initializeLocation() {
 
 function getCurrentIdToken() {
   if (!liffReady || !liff.isLoggedIn()) {
-    throw new Error("LINE 尚未登入，請重新開啟打卡頁面。");
+    throw new Error(
+      "LINE 尚未登入，請重新開啟打卡頁面。"
+    );
   }
 
+  // 每次 API 呼叫都重新取得 Token
   const token = liff.getIDToken();
 
   if (!token) {
-    throw new Error("無法取得 LINE ID Token，請重新登入。");
+    throw new Error(
+      "無法取得 LINE ID Token，請重新登入。"
+    );
   }
 
   return token;
@@ -362,25 +437,48 @@ async function api(action, body = {}) {
     headers.apikey = cfg.SUPABASE_ANON_KEY;
   }
 
-  // API 最多等待 25 秒，避免無限載入
+  // API 最多等待 25 秒
   const controller = new AbortController();
 
   const timeoutId = setTimeout(() => {
     controller.abort();
   }, 25000);
 
-  let response;
-
   try {
-    response = await fetch(
+    const response = await fetch(
       `${cfg.SUPABASE_URL}/functions/v1/attendance-api`,
       {
         method: "POST",
         headers,
-        body: JSON.stringify({ action, ...body }),
+        body: JSON.stringify({
+          action,
+          ...body
+        }),
         signal: controller.signal
       }
     );
+
+    const data = await response.json().catch(() => ({
+      error: "伺服器回應格式錯誤"
+    }));
+
+    if (!response.ok) {
+      const errorMessage =
+        data.error || "請求失敗";
+
+      if (
+        errorMessage.toLowerCase().includes("idtoken expired") ||
+        errorMessage.toLowerCase().includes("token expired")
+      ) {
+        throw new Error(
+          "LINE 登入憑證已過期，請關閉打卡頁面，重新從 LINE 圖文選單開啟。"
+        );
+      }
+
+      throw new Error(errorMessage);
+    }
+
+    return data;
 
   } catch (error) {
     if (error.name === "AbortError") {
@@ -389,34 +487,45 @@ async function api(action, body = {}) {
       );
     }
 
+    if (
+      error.message &&
+      (
+        error.message.includes("LINE 登入憑證") ||
+        error.message.includes("伺服器回應格式錯誤")
+      )
+    ) {
+      throw error;
+    }
+
     throw new Error(
+      error.message ||
       "連線 Supabase 失敗，請檢查網路或稍後再試。"
     );
 
   } finally {
     clearTimeout(timeoutId);
   }
+}
 
-  const data = await response.json().catch(() => ({
-    error: "伺服器回應格式錯誤"
-  }));
+// ==============================
+// LIFF 初始化逾時保護
+// ==============================
 
-  if (!response.ok) {
-    const errorMessage = data.error || "請求失敗";
+function withTimeout(promise, milliseconds, message) {
+  let timeoutId;
 
-    if (
-      errorMessage.toLowerCase().includes("idtoken expired") ||
-      errorMessage.toLowerCase().includes("token expired")
-    ) {
-      throw new Error(
-        "LINE 登入憑證已過期，請關閉打卡頁面，重新從 LINE 圖文選單開啟。"
-      );
-    }
+  const timeoutPromise = new Promise((_, reject) => {
+    timeoutId = setTimeout(() => {
+      reject(new Error(message));
+    }, milliseconds);
+  });
 
-    throw new Error(errorMessage);
-  }
-
-  return data;
+  return Promise.race([
+    promise,
+    timeoutPromise
+  ]).finally(() => {
+    clearTimeout(timeoutId);
+  });
 }
 
 // ==============================
@@ -432,6 +541,7 @@ function renderTotalHours(totalMinutes) {
 
   if (!summary) {
     summary = document.createElement("div");
+
     summary.id = "totalHoursSummary";
     summary.className = "record total-hours-summary";
 
@@ -444,7 +554,9 @@ function renderTotalHours(totalMinutes) {
   summary.innerHTML = `
     <div>
       <strong>我的累積服務時數</strong>
-      <div class="hours-total">${formatDuration(totalMinutes)}</div>
+      <div class="hours-total">
+        ${formatDuration(totalMinutes)}
+      </div>
     </div>
   `;
 }
@@ -457,7 +569,9 @@ async function loadHistory() {
   const historyElement = $("history");
 
   if (!historyElement) {
-    throw new Error('找不到出勤紀錄區塊（id="history"）。');
+    throw new Error(
+      '找不到出勤紀錄區塊（id="history"）。'
+    );
   }
 
   const data = await api("history");
@@ -470,20 +584,27 @@ async function loadHistory() {
 
   historyElement.innerHTML = records.length
     ? records.map(r => {
-        const sessions = Array.isArray(r.sessions) && r.sessions.length
-          ? r.sessions
-          : (r.check_in || r.check_out)
-            ? [{
-                check_in: r.check_in || null,
-                check_out: r.check_out || null,
-                duration_minutes: r.duration_minutes || 0
-              }]
-            : [];
+
+        // 新版 API 使用 sessions
+        // 同時保留舊資料格式相容
+        const sessions =
+          Array.isArray(r.sessions) && r.sessions.length
+            ? r.sessions
+            : (r.check_in || r.check_out)
+              ? [{
+                  check_in: r.check_in || null,
+                  check_out: r.check_out || null,
+                  duration_minutes: r.duration_minutes || 0
+                }]
+              : [];
 
         const sessionHtml = sessions.length
           ? sessions.map((session, index) => `
               <div class="record-session">
-                <strong>第 ${index + 1} 段</strong>
+
+                <strong>
+                  第 ${index + 1} 段
+                </strong>
 
                 <span>
                   簽到 ${
@@ -514,6 +635,7 @@ async function loadHistory() {
                       : "進行中"
                   }
                 </small>
+
               </div>
             `).join("")
           : '<div class="record-session">尚無打卡明細</div>';
@@ -522,17 +644,22 @@ async function loadHistory() {
           session => !session.check_out
         );
 
-        const dailyMinutes = Number(r.duration_minutes) || 0;
+        const dailyMinutes =
+          Number(r.duration_minutes) || 0;
 
         return `
           <div class="record">
-            <div class="record-date">${r.work_date || ""}</div>
+
+            <div class="record-date">
+              ${r.work_date || ""}
+            </div>
 
             <div class="record-times">
               ${sessionHtml}
             </div>
 
             <div class="record-hours">
+
               <strong>
                 當日已完成：${formatDuration(dailyMinutes)}
               </strong>
@@ -546,7 +673,9 @@ async function loadHistory() {
               <small>
                 截至當日累積：${formatDuration(r.cumulative_minutes)}
               </small>
+
             </div>
+
           </div>
         `;
       }).join("")
@@ -558,8 +687,16 @@ async function loadHistory() {
 // ==============================
 
 async function punch(kind) {
-  if (!locationReady || punchBusy || locationBusy) {
-    show("請先完成 GPS 定位，才能進行簽到或簽退。", "err");
+  if (
+    !locationReady ||
+    punchBusy ||
+    locationBusy
+  ) {
+    show(
+      "請先完成 GPS 定位，才能進行簽到或簽退。",
+      "err"
+    );
+
     return;
   }
 
@@ -575,6 +712,10 @@ async function punch(kind) {
 
   const locationElement = $("location");
 
+  const actionName = kind === "checkin"
+    ? "簽到"
+    : "簽退";
+
   openLoading(
     kind === "checkin"
       ? "正在處理簽到，請稍候…"
@@ -582,7 +723,8 @@ async function punch(kind) {
   );
 
   try {
-    openLoading("正在重新取得最新 GPS 定位，請稍候…");
+    // 重新取得最新 GPS
+    show("正在重新取得最新 GPS 定位，請稍候…");
 
     if (locationElement) {
       locationElement.textContent = "正在重新定位…";
@@ -598,8 +740,9 @@ async function punch(kind) {
 
     updateLocationDisplay(position);
 
-    openLoading("定位完成，正在驗證定位範圍…");
+    show("定位完成，正在驗證定位範圍…");
 
+    // 呼叫打卡 API
     const result = await api("punch", {
       kind,
       latitude,
@@ -607,25 +750,55 @@ async function punch(kind) {
       accuracy
     });
 
-    openLoading("打卡成功，正在更新出勤紀錄…");
-
-    await loadHistory();
-
-    show(
-      `${kind === "checkin" ? "簽到" : "簽退"}成功！` +
-      `時間：${new Date(result.record.occurred_at).toLocaleString("zh-TW")}，` +
-      `距離約 ${Math.round(result.distance_m)} 公尺。` +
+    // 打卡成功訊息
+    const successMessage =
+      `${actionName}成功！\n` +
+      `時間：${new Date(result.record.occurred_at).toLocaleString("zh-TW")}\n` +
+      `距離：約 ${Math.round(result.distance_m)} 公尺\n` +
       `${
         result.notification_sent === false
           ? "LINE 通知未送出。"
           : "LINE 通知已送出。"
-      }`,
-      "ok"
+      }`;
+
+    // 關閉原本載入動畫
+    closeLoading();
+
+    // 顯示 SweetAlert2 成功彈窗
+    await showPunchAlert(
+      "success",
+      successMessage
     );
 
-  } catch (error) {
-    show(error.message || "打卡失敗，請稍後再試。", "err");
+    // 打卡成功後更新歷史紀錄
+    openLoading("正在更新出勤紀錄…");
 
+    try {
+      await loadHistory();
+
+    } catch (historyError) {
+      console.error(
+        "出勤紀錄更新失敗：",
+        historyError
+      );
+
+      show(
+        "打卡已成功，但出勤紀錄更新失敗，請稍後重新整理。",
+        "err"
+      );
+    }
+
+  } catch (error) {
+    console.error(
+      `${actionName}失敗：`,
+      error
+    );
+
+    const message =
+      error.message ||
+      `${actionName}失敗，請稍後再試。`;
+
+    // GPS 失敗時，重新要求定位
     if (
       error.message &&
       (
@@ -643,6 +816,15 @@ async function punch(kind) {
       updateNavbarDistance(null);
     }
 
+    // 關閉載入動畫
+    closeLoading();
+
+    // 顯示 SweetAlert2 失敗彈窗
+    await showPunchAlert(
+      "error",
+      message
+    );
+
   } finally {
     punchBusy = false;
 
@@ -659,14 +841,9 @@ async function punch(kind) {
 async function init() {
   openLoading("正在初始化系統…");
 
-  // SweetAlert2 不再阻塞系統初始化。
-  // CDN 載入失敗時，仍然可以正常使用原本頁面提示。
-  ensureSweetAlert2().catch(error => {
-    console.warn(
-      "SweetAlert2 載入失敗，改用原本提示方式：",
-      error
-    );
-  });
+  // 背景預先載入 SweetAlert2
+  // 不阻塞 LINE 與 Supabase 初始化
+  ensureSweetAlert2();
 
   locationReady = false;
   punchBusy = false;
@@ -679,20 +856,35 @@ async function init() {
   }
 
   try {
-    if (!cfg || !cfg.LIFF_ID || cfg.LIFF_ID.includes("請填")) {
-      throw new Error("請先設定 public/config.js 的 LIFF_ID。");
+    // 1. 檢查設定
+    if (
+      !cfg ||
+      !cfg.LIFF_ID ||
+      cfg.LIFF_ID.includes("請填")
+    ) {
+      throw new Error(
+        "請先設定 public/config.js 的 LIFF_ID。"
+      );
     }
 
     if (!cfg.SUPABASE_URL) {
-      throw new Error("尚未設定 Supabase URL。");
+      throw new Error(
+        "尚未設定 Supabase URL。"
+      );
     }
 
+    // 2. 初始化 LIFF
     openLoading("正在初始化 LINE…");
 
-    await liff.init({
-      liffId: cfg.LIFF_ID
-    });
+    await withTimeout(
+      liff.init({
+        liffId: cfg.LIFF_ID
+      }),
+      20000,
+      "LINE 初始化逾時，請確認網路連線後重新開啟打卡頁面。"
+    );
 
+    // 3. 檢查登入
     if (!liff.isLoggedIn()) {
       openLoading("正在前往 LINE 登入…");
 
@@ -705,10 +897,12 @@ async function init() {
 
     liffReady = true;
 
+    // 4. 取得 LINE 個人資料
     openLoading("正在載入使用者資料…");
 
     await updateNavbarProfile();
 
+    // 5. 驗證 LINE 使用者
     openLoading("正在驗證 LINE 身分…");
 
     const me = await api("me");
@@ -716,9 +910,11 @@ async function init() {
     user = me.employee;
 
     if ($("profile") && user) {
-      $("profile").textContent = user.display_name;
+      $("profile").textContent =
+        user.display_name;
     }
 
+    // 6. 載入歷史紀錄
     openLoading("正在載入出勤紀錄…");
 
     await loadHistory();
@@ -727,6 +923,7 @@ async function init() {
       $("refreshBtn").disabled = false;
     }
 
+    // 7. 開始 GPS 定位
     const gpsSuccess = await initializeLocation();
 
     if (!gpsSuccess) {
@@ -735,19 +932,29 @@ async function init() {
       );
     }
 
+    // 8. 處理 LINE 圖文選單帶入的操作
     const action = new URLSearchParams(
       location.search
     ).get("action");
 
-    if (action === "checkin" && locationReady) {
+    if (
+      action === "checkin" &&
+      locationReady
+    ) {
       await punch("checkin");
     }
 
-    if (action === "checkout" && locationReady) {
+    if (
+      action === "checkout" &&
+      locationReady
+    ) {
       await punch("checkout");
     }
 
-    if (action === "history" && $("history")) {
+    if (
+      action === "history" &&
+      $("history")
+    ) {
       $("history").scrollIntoView({
         behavior: "smooth"
       });
@@ -759,11 +966,15 @@ async function init() {
     setPunchButtons();
 
     show(
-      error.message || "系統初始化失敗，請重新整理頁面。",
+      error.message ||
+      "系統初始化失敗，請重新整理頁面。",
       "err"
     );
 
-    console.error("系統初始化失敗：", error);
+    console.error(
+      "系統初始化失敗：",
+      error
+    );
 
     closeLoading();
 
@@ -777,6 +988,7 @@ async function init() {
 // 事件綁定
 // ==============================
 
+// 簽到
 if ($("inBtn")) {
   $("inBtn").disabled = true;
 
@@ -785,6 +997,7 @@ if ($("inBtn")) {
   });
 }
 
+// 簽退
 if ($("outBtn")) {
   $("outBtn").disabled = true;
 
@@ -793,34 +1006,48 @@ if ($("outBtn")) {
   });
 }
 
+// ==============================
+// 歷史紀錄重新整理
+// ==============================
+
 if ($("refreshBtn")) {
-  $("refreshBtn").addEventListener("click", async () => {
-    $("refreshBtn").disabled = true;
+  $("refreshBtn").addEventListener(
+    "click",
+    async () => {
+      $("refreshBtn").disabled = true;
 
-    openLoading("正在更新出勤紀錄…");
+      openLoading("正在更新出勤紀錄…");
 
-    try {
-      await loadHistory();
+      try {
+        await loadHistory();
 
-      show("出勤紀錄已更新。", "ok");
+      } catch (error) {
+        show(error.message, "err");
 
-    } catch (error) {
-      show(error.message, "err");
+      } finally {
+        $("refreshBtn").disabled = false;
 
-    } finally {
-      $("refreshBtn").disabled = false;
-
-      closeLoading();
+        closeLoading();
+      }
     }
-  });
+  );
 }
 
-if ($("locationRetryBtn")) {
-  $("locationRetryBtn").addEventListener("click", () => {
-    if (punchBusy || locationBusy) return;
+// ==============================
+// 手動重新定位
+// ==============================
 
-    initializeLocation();
-  });
+if ($("locationRetryBtn")) {
+  $("locationRetryBtn").addEventListener(
+    "click",
+    () => {
+      if (punchBusy || locationBusy) {
+        return;
+      }
+
+      initializeLocation();
+    }
+  );
 }
 
 // ==============================
