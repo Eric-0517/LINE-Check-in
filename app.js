@@ -1,4 +1,4 @@
-```javascript
+javascript
 const cfg = window.APP_CONFIG;
 const $ = id => document.getElementById(id);
 
