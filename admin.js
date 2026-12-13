@@ -1,4 +1,3 @@
-
 "use strict";
 
 const cfg = window.APP_CONFIG;
@@ -149,18 +148,11 @@ function todayTaiwan() {
 // 6. 統計及資料顯示
 
 function render(data) {
-  rows = Array.isArray(data.records)
-    ? data.records
-    : [];
+  rows = Array.isArray(data.records) ? data.records : [];
 
   const stats = data.stats || {};
-
-  employeeTotals = Array.isArray(data.employee_totals)
-    ? data.employee_totals
-    : [];
-
-  periodTotalMinutes =
-    Math.max(0, Number(stats.total_minutes) || 0);
+  employeeTotals = Array.isArray(data.employee_totals) ? data.employee_totals : [];
+  periodTotalMinutes = Math.max(0, Number(stats.total_minutes) || 0);
 
   const statItems = [
     ["出勤人數", stats.employee_count ?? 0],
@@ -196,52 +188,80 @@ function render(data) {
 
   $("rows").innerHTML = rows.length
     ? rows.map((record) => {
-        const checkIn = record.check_in;
-        const checkOut = record.check_out;
+        // 新版 API 每日可能有多段 sessions；舊欄位作為相容備援。
+        const sessions = Array.isArray(record.sessions) && record.sessions.length
+          ? record.sessions
+          : (record.check_in || record.check_out)
+            ? [{
+                check_in: record.check_in || null,
+                check_out: record.check_out || null,
+                check_in_id: record.check_in_id || null,
+                check_out_id: record.check_out_id || null,
+                distance_m: record.distance_m ?? null,
+                duration_minutes: record.duration_minutes || 0
+              }]
+            : [];
 
-        const attendanceStatus = checkOut
-          ? "已簽退"
-          : checkIn
-            ? "已簽到"
+        const hasOpenSession = sessions.some(session => !session.check_out);
+        const attendanceStatus = hasOpenSession
+          ? "已簽到（進行中）"
+          : sessions.some(session => session.check_out)
+            ? "已簽退"
             : "未打卡";
 
-        const distance = record.distance_m == null
-          ? "—"
-          : `${Math.round(Number(record.distance_m))} m`;
+        const checkInLines = sessions.length
+          ? sessions.map((session, index) => `
+              <div style="margin-bottom:6px;">
+                <strong>第 ${index + 1} 段</strong><br>${fmt(session.check_in)}
+              </div>
+            `).join("")
+          : "—";
 
-        const duration = formatDuration(
-          record.duration_minutes ?? 0
-        );
+        const checkOutLines = sessions.length
+          ? sessions.map(session => `
+              <div style="margin-bottom:6px;">${fmt(session.check_out)}</div>
+            `).join("")
+          : "—";
 
-        const deleteCheckin = record.check_in_id
-          ? `<button class="delete-btn"
-               data-record-id="${escapeHtml(record.check_in_id)}"
-               data-name="${escapeHtml(record.display_name)}"
-               data-date="${escapeHtml(record.work_date)}"
-               data-kind="簽到">刪除簽到</button>`
-          : "";
+        const distanceValues = [...new Set(
+          sessions.map(session => session.distance_m)
+            .filter(value => value != null)
+            .map(value => `${Math.round(Number(value))} m`)
+        )];
 
-        const deleteCheckout = record.check_out_id
-          ? `<button class="delete-btn"
-               data-record-id="${escapeHtml(record.check_out_id)}"
-               data-name="${escapeHtml(record.display_name)}"
-               data-date="${escapeHtml(record.work_date)}"
-               data-kind="簽退">刪除簽退</button>`
-          : "";
+        const distance = distanceValues.length ? distanceValues.join("<br>") : "—";
+
+        const deleteButtons = sessions.map((session, index) => {
+          const checkinButton = session.check_in_id
+            ? `<button class="delete-btn"
+                 data-record-id="${escapeHtml(session.check_in_id)}"
+                 data-name="${escapeHtml(record.display_name)}"
+                 data-date="${escapeHtml(record.work_date)}"
+                 data-kind="第 ${index + 1} 段簽到">刪除第 ${index + 1} 段簽到</button>`
+            : "";
+
+          const checkoutButton = session.check_out_id
+            ? `<button class="delete-btn"
+                 data-record-id="${escapeHtml(session.check_out_id)}"
+                 data-name="${escapeHtml(record.display_name)}"
+                 data-date="${escapeHtml(record.work_date)}"
+                 data-kind="第 ${index + 1} 段簽退">刪除第 ${index + 1} 段簽退</button>`
+            : "";
+
+          return checkinButton + checkoutButton;
+        }).join("");
 
         return `
           <tr>
             <td>${escapeHtml(record.work_date)}</td>
             <td>${escapeHtml(record.display_name)}</td>
-            <td>${fmt(checkIn)}</td>
-            <td>${fmt(checkOut)}</td>
+            <td>${checkInLines}</td>
+            <td>${checkOutLines}</td>
             <td>${attendanceStatus}</td>
-            <td>${escapeHtml(duration)}</td>
-            <td>${escapeHtml(distance)}</td>
+            <td>${escapeHtml(formatDuration(record.duration_minutes ?? 0))}</td>
+            <td>${distance}</td>
             <td class="action-cell">
-              ${deleteCheckin}
-              ${deleteCheckout}
-              ${!deleteCheckin && !deleteCheckout ? "—" : ""}
+              ${deleteButtons || "—"}
             </td>
           </tr>
         `;
@@ -401,7 +421,7 @@ async function exportCSV() {
       "志工姓名",
       "簽到時間",
       "簽退時間",
-      "狀態",
+      "段次／狀態",
       "當日服務時數",
       "當日服務分鐘",
       "志工期間累計服務時數",
@@ -409,34 +429,48 @@ async function exportCSV() {
       "距離(公尺)"
     ];
 
-    // 每日出勤明細
-    const data = rows.map(record => {
-      const dailyMinutes = Math.max(
-        0,
-        Number(record.duration_minutes) || 0
-      );
+    // 出勤明細：每一段簽到／簽退各列一筆，當日總時數會在各段重複顯示。
+    const data = rows.flatMap(record => {
+      const sessions = Array.isArray(record.sessions) && record.sessions.length
+        ? record.sessions
+        : (record.check_in || record.check_out)
+          ? [{
+              check_in: record.check_in || null,
+              check_out: record.check_out || null,
+              distance_m: record.distance_m ?? null,
+              duration_minutes: record.duration_minutes || 0
+            }]
+          : [];
 
-      const totalMinutes =
-        totalsMap.get(record.employee_id) || 0;
+      const dailyMinutes = Math.max(0, Number(record.duration_minutes) || 0);
+      const totalMinutes = totalsMap.get(record.employee_id) || 0;
 
-      const attendanceStatus = record.check_out
-        ? "已簽退"
-        : record.check_in
-          ? "已簽到"
-          : "未打卡";
+      if (!sessions.length) {
+        return [[
+          record.work_date, record.display_name, "", "", "未打卡",
+          formatDuration(dailyMinutes), dailyMinutes,
+          formatDuration(totalMinutes), totalMinutes, ""
+        ]];
+      }
 
-      return [
-        record.work_date,
-        record.display_name,
-        record.check_in ? fmt(record.check_in) : "",
-        record.check_out ? fmt(record.check_out) : "",
-        attendanceStatus,
-        formatDuration(dailyMinutes),
-        dailyMinutes,
-        formatDuration(totalMinutes),
-        totalMinutes,
-        record.distance_m ?? ""
-      ];
+      return sessions.map((session, index) => {
+        const attendanceStatus = session.check_out
+          ? "已簽退"
+          : "已簽到（尚未簽退）";
+
+        return [
+          record.work_date,
+          record.display_name,
+          session.check_in ? fmt(session.check_in) : "",
+          session.check_out ? fmt(session.check_out) : "",
+          `第 ${index + 1} 段｜${attendanceStatus}`,
+          formatDuration(dailyMinutes),
+          dailyMinutes,
+          formatDuration(totalMinutes),
+          totalMinutes,
+          session.distance_m ?? ""
+        ];
+      });
     });
 
     // 各志工期間累計統計
