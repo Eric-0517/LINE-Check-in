@@ -1,4 +1,4 @@
-
+```javascript
 const cfg = window.APP_CONFIG;
 const $ = id => document.getElementById(id);
 
@@ -10,7 +10,6 @@ let locationBusy = false;
 
 // ==============================
 // Loading 動畫控制
-// 修正：不再使用與 window 同名的函式
 // ==============================
 
 function openLoading(message = "資料載入中，請稍候…") {
@@ -370,42 +369,50 @@ async function loadHistory() {
   renderTotalHours(data.total_minutes || 0);
 
   historyElement.innerHTML = records.length
-    ? records.map(r => `
-        <div class="record">
-          <div class="record-date">${r.work_date || ""}</div>
+    ? records.map(r => {
+        // 新版 API 使用 sessions；保留舊資料格式相容。
+        const sessions = Array.isArray(r.sessions) && r.sessions.length
+          ? r.sessions
+          : (r.check_in || r.check_out)
+            ? [{
+                check_in: r.check_in || null,
+                check_out: r.check_out || null,
+                duration_minutes: r.duration_minutes || 0
+              }]
+            : [];
 
-          <div class="record-times">
-            簽到 ${
-              r.check_in
-                ? new Date(r.check_in).toLocaleTimeString("zh-TW", {
-                    hour12: false
-                  })
-                : "—"
-            }
-            <br>
-            簽退 ${
-              r.check_out
-                ? new Date(r.check_out).toLocaleTimeString("zh-TW", {
-                    hour12: false
-                  })
-                : "—"
-            }
-          </div>
+        const sessionHtml = sessions.length
+          ? sessions.map((session, index) => `
+              <div class="record-session">
+                <strong>第 ${index + 1} 段</strong>
+                <span>簽到 ${session.check_in
+                  ? new Date(session.check_in).toLocaleTimeString("zh-TW", { hour12: false })
+                  : "—"}</span>
+                <span>簽退 ${session.check_out
+                  ? new Date(session.check_out).toLocaleTimeString("zh-TW", { hour12: false })
+                  : "尚未簽退"}</span>
+                <small>${session.check_out
+                  ? `服務 ${formatDuration(session.duration_minutes)}`
+                  : "進行中"}</small>
+              </div>
+            `).join("")
+          : '<div class="record-session">尚無打卡明細</div>';
 
-          <div class="record-hours">
-            <strong>
-              當日：${
-                r.check_in && r.check_out
-                  ? formatDuration(r.duration_minutes)
-                  : "尚未完成"
-              }
-            </strong>
-            <small>
-              截至當日累積：${formatDuration(r.cumulative_minutes)}
-            </small>
+        const hasOpenSession = sessions.some(session => !session.check_out);
+        const dailyMinutes = Number(r.duration_minutes) || 0;
+
+        return `
+          <div class="record">
+            <div class="record-date">${r.work_date || ""}</div>
+            <div class="record-times">${sessionHtml}</div>
+            <div class="record-hours">
+              <strong>當日已完成：${formatDuration(dailyMinutes)}</strong>
+              ${hasOpenSession ? '<small>目前有一段服務尚未簽退</small>' : ""}
+              <small>截至當日累積：${formatDuration(r.cumulative_minutes)}</small>
+            </div>
           </div>
-        </div>
-      `).join("")
+        `;
+      }).join("")
     : '<div class="record">目前沒有出勤紀錄</div>';
 }
 
