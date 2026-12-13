@@ -1,3 +1,4 @@
+
 const cfg = window.APP_CONFIG;
 const $ = id => document.getElementById(id);
 
@@ -20,18 +21,32 @@ function ensureSweetAlert2() {
   sweetAlertReady = new Promise((resolve, reject) => {
     const script = document.createElement("script");
     script.src = "https://cdn.jsdelivr.net/npm/sweetalert2@11";
-    script.onload = () => window.Swal
-      ? resolve()
-      : reject(new Error("SweetAlert2 載入失敗。"));
-    script.onerror = () => reject(new Error("無法載入 SweetAlert2，請檢查網路連線。"));
+
+    script.onload = () => {
+      if (window.Swal) {
+        resolve();
+      } else {
+        reject(new Error("SweetAlert2 載入失敗。"));
+      }
+    };
+
+    script.onerror = () => {
+      reject(new Error("無法載入 SweetAlert2。"));
+    };
+
     document.head.appendChild(script);
   });
 
   return sweetAlertReady;
 }
 
+// ==============================
+// 原本頁面載入提示
+// ==============================
+
 function openLoading(message = "資料載入中，請稍候…") {
   const status = $("status");
+
   if (status) {
     status.textContent = message;
     status.className = "notice";
@@ -41,6 +56,7 @@ function openLoading(message = "資料載入中，請稍候…") {
 
 function closeLoading() {
   const status = $("status");
+
   if (status && status.dataset.loading === "true") {
     status.textContent = "";
     status.className = "notice";
@@ -61,14 +77,19 @@ function setPunchButtons() {
 
 function show(message, type = "") {
   const statusElement = $("status");
-  if (statusElement) delete statusElement.dataset.loading;
+
+  if (statusElement) {
+    delete statusElement.dataset.loading;
+  }
 
   if (!window.Swal) {
     const status = $("status");
+
     if (status) {
       status.textContent = message;
       status.className = "notice " + type;
     }
+
     console.log(message);
     return;
   }
@@ -172,6 +193,7 @@ async function updateNavbarProfile() {
 
 function updateNavbarDistance(accuracy) {
   const distanceElement = $("navbarDistance");
+
   if (!distanceElement) return;
 
   if (accuracy == null || !Number.isFinite(Number(accuracy))) {
@@ -242,6 +264,7 @@ async function initializeLocation() {
 
   locationReady = false;
   locationBusy = true;
+
   setPunchButtons();
 
   const retryBtn = $("locationRetryBtn");
@@ -274,6 +297,7 @@ async function initializeLocation() {
     );
 
     return true;
+
   } catch (error) {
     locationReady = false;
 
@@ -288,8 +312,10 @@ async function initializeLocation() {
     updateNavbarDistance(null);
 
     return false;
+
   } finally {
     locationBusy = false;
+
     setPunchButtons();
 
     if (retryBtn) retryBtn.disabled = false;
@@ -336,14 +362,40 @@ async function api(action, body = {}) {
     headers.apikey = cfg.SUPABASE_ANON_KEY;
   }
 
-  const response = await fetch(
-    `${cfg.SUPABASE_URL}/functions/v1/attendance-api`,
-    {
-      method: "POST",
-      headers,
-      body: JSON.stringify({ action, ...body })
+  // API 最多等待 25 秒，避免無限載入
+  const controller = new AbortController();
+
+  const timeoutId = setTimeout(() => {
+    controller.abort();
+  }, 25000);
+
+  let response;
+
+  try {
+    response = await fetch(
+      `${cfg.SUPABASE_URL}/functions/v1/attendance-api`,
+      {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ action, ...body }),
+        signal: controller.signal
+      }
+    );
+
+  } catch (error) {
+    if (error.name === "AbortError") {
+      throw new Error(
+        "伺服器回應逾時（25 秒），請檢查網路後重新整理頁面。"
+      );
     }
-  );
+
+    throw new Error(
+      "連線 Supabase 失敗，請檢查網路或稍後再試。"
+    );
+
+  } finally {
+    clearTimeout(timeoutId);
+  }
 
   const data = await response.json().catch(() => ({
     error: "伺服器回應格式錯誤"
@@ -373,6 +425,7 @@ async function api(action, body = {}) {
 
 function renderTotalHours(totalMinutes) {
   const historyElement = $("history");
+
   if (!historyElement) return;
 
   let summary = $("totalHoursSummary");
@@ -382,7 +435,10 @@ function renderTotalHours(totalMinutes) {
     summary.id = "totalHoursSummary";
     summary.className = "record total-hours-summary";
 
-    historyElement.parentNode.insertBefore(summary, historyElement);
+    historyElement.parentNode.insertBefore(
+      summary,
+      historyElement
+    );
   }
 
   summary.innerHTML = `
@@ -405,7 +461,10 @@ async function loadHistory() {
   }
 
   const data = await api("history");
-  const records = Array.isArray(data.records) ? data.records : [];
+
+  const records = Array.isArray(data.records)
+    ? data.records
+    : [];
 
   renderTotalHours(data.total_minutes || 0);
 
@@ -425,30 +484,68 @@ async function loadHistory() {
           ? sessions.map((session, index) => `
               <div class="record-session">
                 <strong>第 ${index + 1} 段</strong>
-                <span>簽到 ${session.check_in
-                  ? new Date(session.check_in).toLocaleTimeString("zh-TW", { hour12: false })
-                  : "—"}</span>
-                <span>簽退 ${session.check_out
-                  ? new Date(session.check_out).toLocaleTimeString("zh-TW", { hour12: false })
-                  : "尚未簽退"}</span>
-                <small>${session.check_out
-                  ? `服務 ${formatDuration(session.duration_minutes)}`
-                  : "進行中"}</small>
+
+                <span>
+                  簽到 ${
+                    session.check_in
+                      ? new Date(session.check_in).toLocaleTimeString(
+                          "zh-TW",
+                          { hour12: false }
+                        )
+                      : "—"
+                  }
+                </span>
+
+                <span>
+                  簽退 ${
+                    session.check_out
+                      ? new Date(session.check_out).toLocaleTimeString(
+                          "zh-TW",
+                          { hour12: false }
+                        )
+                      : "尚未簽退"
+                  }
+                </span>
+
+                <small>
+                  ${
+                    session.check_out
+                      ? `服務 ${formatDuration(session.duration_minutes)}`
+                      : "進行中"
+                  }
+                </small>
               </div>
             `).join("")
           : '<div class="record-session">尚無打卡明細</div>';
 
-        const hasOpenSession = sessions.some(session => !session.check_out);
+        const hasOpenSession = sessions.some(
+          session => !session.check_out
+        );
+
         const dailyMinutes = Number(r.duration_minutes) || 0;
 
         return `
           <div class="record">
             <div class="record-date">${r.work_date || ""}</div>
-            <div class="record-times">${sessionHtml}</div>
+
+            <div class="record-times">
+              ${sessionHtml}
+            </div>
+
             <div class="record-hours">
-              <strong>當日已完成：${formatDuration(dailyMinutes)}</strong>
-              ${hasOpenSession ? '<small>目前有一段服務尚未簽退</small>' : ""}
-              <small>截至當日累積：${formatDuration(r.cumulative_minutes)}</small>
+              <strong>
+                當日已完成：${formatDuration(dailyMinutes)}
+              </strong>
+
+              ${
+                hasOpenSession
+                  ? '<small>目前有一段服務尚未簽退</small>'
+                  : ""
+              }
+
+              <small>
+                截至當日累積：${formatDuration(r.cumulative_minutes)}
+              </small>
             </div>
           </div>
         `;
@@ -466,10 +563,14 @@ async function punch(kind) {
     return;
   }
 
-  const btn = kind === "checkin" ? $("inBtn") : $("outBtn");
+  const btn = kind === "checkin"
+    ? $("inBtn")
+    : $("outBtn");
+
   if (!btn) return;
 
   punchBusy = true;
+
   setPunchButtons();
 
   const locationElement = $("location");
@@ -489,7 +590,11 @@ async function punch(kind) {
 
     const position = await getGPSPosition();
 
-    const { latitude, longitude, accuracy } = position.coords;
+    const {
+      latitude,
+      longitude,
+      accuracy
+    } = position.coords;
 
     updateLocationDisplay(position);
 
@@ -503,15 +608,18 @@ async function punch(kind) {
     });
 
     openLoading("打卡成功，正在更新出勤紀錄…");
+
     await loadHistory();
 
     show(
       `${kind === "checkin" ? "簽到" : "簽退"}成功！` +
       `時間：${new Date(result.record.occurred_at).toLocaleString("zh-TW")}，` +
       `距離約 ${Math.round(result.distance_m)} 公尺。` +
-      `${result.notification_sent === false
-        ? "LINE 通知未送出。"
-        : "LINE 通知已送出。"}`,
+      `${
+        result.notification_sent === false
+          ? "LINE 通知未送出。"
+          : "LINE 通知已送出。"
+      }`,
       "ok"
     );
 
@@ -534,9 +642,12 @@ async function punch(kind) {
 
       updateNavbarDistance(null);
     }
+
   } finally {
     punchBusy = false;
+
     setPunchButtons();
+
     closeLoading();
   }
 }
@@ -548,17 +659,14 @@ async function punch(kind) {
 async function init() {
   openLoading("正在初始化系統…");
 
-  try {
-    await ensureSweetAlert2();
-  } catch (error) {
-    console.error(error);
-    const status = $("status");
-    if (status) {
-      status.textContent = error.message;
-      status.className = "notice err";
-    }
-    return;
-  }
+  // SweetAlert2 不再阻塞系統初始化。
+  // CDN 載入失敗時，仍然可以正常使用原本頁面提示。
+  ensureSweetAlert2().catch(error => {
+    console.warn(
+      "SweetAlert2 載入失敗，改用原本提示方式：",
+      error
+    );
+  });
 
   locationReady = false;
   punchBusy = false;
@@ -598,11 +706,13 @@ async function init() {
     liffReady = true;
 
     openLoading("正在載入使用者資料…");
+
     await updateNavbarProfile();
 
     openLoading("正在驗證 LINE 身分…");
 
     const me = await api("me");
+
     user = me.employee;
 
     if ($("profile") && user) {
@@ -610,6 +720,7 @@ async function init() {
     }
 
     openLoading("正在載入出勤紀錄…");
+
     await loadHistory();
 
     if ($("refreshBtn")) {
@@ -619,10 +730,14 @@ async function init() {
     const gpsSuccess = await initializeLocation();
 
     if (!gpsSuccess) {
-      console.warn("GPS 尚未成功，簽到及簽退按鈕保持鎖定。");
+      console.warn(
+        "GPS 尚未成功，簽到及簽退按鈕保持鎖定。"
+      );
     }
 
-    const action = new URLSearchParams(location.search).get("action");
+    const action = new URLSearchParams(
+      location.search
+    ).get("action");
 
     if (action === "checkin" && locationReady) {
       await punch("checkin");
@@ -640,9 +755,13 @@ async function init() {
 
   } catch (error) {
     locationReady = false;
+
     setPunchButtons();
 
-    show(error.message || "系統初始化失敗，請重新整理頁面。", "err");
+    show(
+      error.message || "系統初始化失敗，請重新整理頁面。",
+      "err"
+    );
 
     console.error("系統初始化失敗：", error);
 
@@ -682,10 +801,15 @@ if ($("refreshBtn")) {
 
     try {
       await loadHistory();
+
+      show("出勤紀錄已更新。", "ok");
+
     } catch (error) {
       show(error.message, "err");
+
     } finally {
       $("refreshBtn").disabled = false;
+
       closeLoading();
     }
   });
@@ -694,8 +818,13 @@ if ($("refreshBtn")) {
 if ($("locationRetryBtn")) {
   $("locationRetryBtn").addEventListener("click", () => {
     if (punchBusy || locationBusy) return;
+
     initializeLocation();
   });
 }
+
+// ==============================
+// 啟動系統
+// ==============================
 
 init();
